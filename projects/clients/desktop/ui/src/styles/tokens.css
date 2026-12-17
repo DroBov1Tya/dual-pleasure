@@ -1,0 +1,75 @@
+/* The palette is the DualSense's own two tones: a pearl shell and an ink core. The accent is
+   not fixed: the window sets it to the open controller's light bar colour. */
+:root {
+  --pearl: #e8eaef;
+  --pearl-deep: #dde1e8;
+  --paper: #f7f8fa;
+  --ink: #171c29;
+  --ink-soft: #4b5265;
+  --ink-faint: #7c8396;
+  --line: #d3d8e1;
+  --stage: #151a26;
+  --stage-line: #2a3142;
+  --accent: #4a6cff;
+  --ok: #23905d;
+  --warn: #b86a0b;
+
+  --font: "Bahnschrift", "DIN Alternate", "Segoe UI Variable Text", system-ui, sans-serif;
+  --step--1: 0.8125rem;
+  --step-0: 0.9375rem;
+  --step-1: 1.125rem;
+  --step-2: 1.5rem;
+  --step-3: 2.25rem;
+
+  --radius-s: 6px;
+  --radius-m: 12px;
+  --radius-l: 22px;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--pearl);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: var(--step-0);
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-weight: 600;
+  line-height: 1.15;
+  font-stretch: 87.5%;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

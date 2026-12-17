@@ -1,0 +1,30 @@
+// What the window shows before any controller is connected.
+
+import { engine } from "../../api/engine";
+import { h } from "../../ui/dom";
+import { driverText } from "../../ui/format";
+
+export function renderEmpty(): HTMLElement {
+  const drivers = h("dl", { class: "facts" });
+  engine
+    .systemStatus()
+    .then((st) => {
+      drivers.append(
+        h("div", null, h("dt", null, "ViGEmBus"), h("dd", null, driverText(st.vigem))),
+        h("div", null, h("dt", null, "HidHide"), h("dd", null, driverText(st.hidhide))),
+      );
+    })
+    .catch(() => {});
+  return h(
+    "div",
+    { class: "empty" },
+    h("div", { class: "empty-art", "aria-hidden": "true" }),
+    h("h1", null, "Подключите контроллер"),
+    h(
+      "p",
+      null,
+      "DualSense, DualSense Edge и DualShock 4 — по USB или Bluetooth. Xbox-геймпады появятся здесь сами. Как только контроллер подключится, откроется его страница.",
+    ),
+    drivers,
+  );
+}
