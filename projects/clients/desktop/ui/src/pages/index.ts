@@ -2,6 +2,7 @@
 
 import type { ControllerInfo, ControllerKind } from "../api/types";
 import { renderController } from "./controller";
+import { renderDiagnostics } from "./diagnostics";
 import { renderDetails } from "./details";
 import { renderEmulation } from "./emulation";
 import { renderLighting } from "./lighting";
@@ -23,18 +24,19 @@ const lighting: Page = { id: "lighting", title: "Lighting", render: renderLighti
 const triggers: Page = { id: "triggers", title: "Triggers", render: renderTriggers };
 const rumble: Page = { id: "rumble", title: "Vibration", render: renderRumble };
 const emulation: Page = { id: "emulation", title: "Emulation", render: renderEmulation };
+const diagnostics: Page = { id: "diagnostics", title: "Diagnostics", render: renderDiagnostics };
 const details: Page = { id: "details", title: "Details", render: renderDetails };
 
 export function pagesFor(kind: ControllerKind): Page[] {
   switch (kind) {
     case "dual_sense":
     case "dual_sense_edge":
-      return [controller, lighting, triggers, rumble, emulation, details];
+      return [controller, lighting, triggers, rumble, emulation, diagnostics, details];
     case "dual_shock4":
-      return [controller, lighting, rumble, emulation, details];
+      return [controller, lighting, rumble, emulation, diagnostics, details];
     case "xbox":
       return [controller, rumble, details];
     case "generic":
-      return [controller, emulation, details];
+      return [controller, emulation, diagnostics, details];
   }
 }

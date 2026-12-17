@@ -3,7 +3,7 @@
 export type ControllerKind = "dual_sense" | "dual_sense_edge" | "dual_shock4" | "xbox" | "generic";
 export type Transport = "usb" | "bluetooth" | "x_input";
 export type ChargeState = "discharging" | "charging" | "full";
-export type EmulationTarget = "off" | "xbox360" | "dual_shock4" | "dual_sense";
+export type EmulationTarget = "off" | "native_usb" | "xbox360" | "dual_shock4" | "dual_sense";
 
 export interface Battery {
   percent: number;
@@ -27,6 +27,7 @@ export interface HapticsSettings {
   enabled: boolean;
   gain: number;
   cutoff_hz: number;
+  impact_focus: boolean;
   device: string | null;
 }
 
@@ -115,6 +116,8 @@ export interface FeedbackState {
 }
 
 export interface Telemetry {
+  bass_peaks: [number, number] | null;
+  xbox: { lt: number; rx: number; ry: number; samples: number; peak_rx: number; peak_ry: number } | null;
   input: InputState;
   feedback: FeedbackState;
   report_rate: number;

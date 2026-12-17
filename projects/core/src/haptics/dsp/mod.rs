@@ -1,6 +1,8 @@
 //! Turning game sound into haptics: keep the low end, at the rate the pad plays.
 
 mod filter;
+mod impact;
+pub use impact::Impact;
 mod resample;
 
 pub use filter::LowPass;

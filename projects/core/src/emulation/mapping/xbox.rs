@@ -78,14 +78,17 @@ pub fn xbox_gamepad(input: &InputState, settings: &ControllerSettings) -> XGamep
     }
 }
 
-/// 0..=255 onto the full signed range: 0 is -32768, 255 is 32767.
+/// Both centre codes must be exactly zero, including after Y inversion.
 fn axis(v: u8) -> i16 {
-    (((v as i32) << 8 | v as i32) - 32768) as i16
+    match v {
+        0..=126 => ((i32::from(v) - 127) * 32768 / 127) as i16,
+        127 | 128 => 0,
+        _ => ((i32::from(v) - 128) * 32767 / 127) as i16,
+    }
 }
 
-/// The same with y flipped: XInput's y grows up.
 fn axis_inverted(v: u8) -> i16 {
-    (32767 - ((v as i32) << 8 | v as i32)) as i16
+    axis(255 - v)
 }
 
 #[cfg(test)]
@@ -96,6 +99,12 @@ mod tests {
 
     #[test]
     fn axes_reach_both_ends() {
+        for v in [127, 128] {
+            assert_eq!((axis(v), axis_inverted(v)), (0, 0));
+        }
+        for v in 1..=255 {
+            assert!(axis(v - 1) <= axis(v));
+        }
         assert_eq!((axis(0), axis(255)), (i16::MIN, i16::MAX));
         assert_eq!((axis_inverted(0), axis_inverted(255)), (i16::MAX, i16::MIN));
     }

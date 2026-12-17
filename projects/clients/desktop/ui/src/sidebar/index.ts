@@ -1,15 +1,17 @@
+import { controllerImage } from "../ui/controller";
+import logo from "../../../icons/128x128.png";
 // The list of connected controllers, the theme switch, and the way to the app's settings.
 
 import { store } from "../app/state";
 import { originOf, setTheme, themeChoice, type ThemeChoice } from "../app/theme";
 import type { ControllerInfo } from "../api/types";
-import { clear, h, s } from "../ui/dom";
+import { clear, h } from "../ui/dom";
 import { kindName, transportName } from "../ui/format";
 import { icon, type IconName } from "../ui/icons";
 
 export function renderSidebar(el: HTMLElement): void {
   clear(el);
-  el.append(h("div", { class: "brand" }, brandMark(), "Dual Pleasure"));
+  el.append(h("div", { class: "brand" }, h("img", { class: "brand-mark", src: logo, width: 28, height: 28, alt: "" }), "Dual Pleasure"));
   el.append(h("p", { class: "sidebar-label" }, "Controllers"));
   if (store.controllers.length === 0) {
     el.append(h("p", { class: "sidebar-empty" }, "None connected yet."));
@@ -48,7 +50,7 @@ function item(c: ControllerInfo): HTMLElement {
     h(
       "button",
       { type: "button", class: "pad-item", "aria-current": active ? "true" : undefined, onclick: () => store.select(c.id) },
-      h("span", { class: "avatar" }, icon("gamepad", 20), h("span", { class: "avatar-dot", "aria-hidden": "true" })),
+      h("span", { class: "avatar" }, controllerImage(c.kind, 32), h("span", { class: "avatar-dot", "aria-hidden": "true" })),
       h(
         "span",
         { class: "pad-item-text" },
@@ -64,17 +66,6 @@ function item(c: ControllerInfo): HTMLElement {
           )
         : null,
     ),
-  );
-}
-
-/** Two overlapping rings: the two halves of the name. */
-function brandMark(): SVGSVGElement {
-  return s(
-    "svg",
-    { viewBox: "0 0 28 28", width: 28, height: 28, class: "brand-mark", "aria-hidden": "true" },
-    s("rect", { width: 28, height: 28, rx: 9, class: "brand-mark-tile" }),
-    s("circle", { cx: 11.2, cy: 14, r: 5.2, class: "brand-mark-ring" }),
-    s("circle", { cx: 16.8, cy: 14, r: 5.2, class: "brand-mark-ring" }),
   );
 }
 

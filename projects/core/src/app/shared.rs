@@ -1,9 +1,9 @@
 //! What the engine's tasks share.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
-use dp_protocol::controller::{ControllerId, ControllerInfo};
+use dp_protocol::controller::{ControllerId, ControllerInfo, Transport};
 use dp_protocol::settings::{AppSettings, ControllerSettings, EmulationTarget};
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
@@ -14,7 +14,15 @@ use crate::platform::HidHide;
 use crate::session::{SessionCommand, SessionHandle};
 use crate::settings::Store;
 
+#[derive(Default)]
+pub struct Routing {
+    owned: HashSet<String>,
+    pub stopped: bool,
+}
+
 pub struct Shared {
+    pub routing: Mutex<Routing>,
+    pub edits: tokio::sync::Mutex<()>,
     /// The runtime the engine's tasks (and virtual pads' servers) run on.
     pub runtime: tokio::runtime::Handle,
     pub settings: Store,
@@ -35,6 +43,8 @@ impl Shared {
     pub fn new(settings: Store, runtime: tokio::runtime::Handle) -> Self {
         Self {
             runtime,
+            routing: Mutex::default(),
+            edits: tokio::sync::Mutex::new(()),
             settings,
             sessions: Mutex::new(Vec::new()),
             hidhide: HidHide::detect(),
@@ -68,64 +78,60 @@ impl Shared {
         *self.remote_task.lock().expect("remote task") = Some(task);
     }
 
-    /// Hides or shows a controller to games, when HidHide is there.
-    pub async fn apply_hiding(self: &Arc<Self>, id: ControllerId, path: String, hide: bool) {
-        let problem = |why: Option<String>| {
-            let mut problems = self.hiding_problems.lock().expect("hiding problems");
-            match why {
-                Some(why) => problems.insert(id.clone(), why),
-                None => problems.remove(&id),
-            };
-        };
+    /// Called only on blocking workers, before publishing a new emulation target.
+    pub fn apply_hiding(
+        &self,
+        routing: &mut Routing,
+        id: &ControllerId,
+        path: &str,
+        settings: &ControllerSettings,
+        transport: Transport,
+    ) {
         if !cfg!(windows) {
             return;
         }
-        if !self.hidhide.is_available() {
-            problem(hide.then(|| "HidHide is not installed, so games also see the real controller".to_string()));
-            return;
-        }
-        let instance = instance_id_from_path(&path);
-        let was_hidden = self.hidden.lock().expect("hidden").contains_key(&id);
-        if was_hidden == hide {
-            if !hide {
-                problem(None);
+        // Keep native input available if Windows cannot attach a mirror at all.
+        let hide = wants_hidden(settings, transport)
+            && (settings.hide_from_games || matches!(crate::emulation::usbip::driver_state(), dp_protocol::system::DriverState::Ready));
+        let instance = instance_id_from_path(path);
+        let previous = self.hidden.lock().expect("hidden").remove(id);
+        let result = (|| -> anyhow::Result<()> {
+            if let Some(old) = previous.filter(|old| (!hide || old != &instance) && routing.owned.contains(old)) {
+                if let Err(err) = self.hidhide.unhide(&old) {
+                    self.hidden.lock().expect("hidden").insert(id.clone(), old);
+                    return Err(err);
+                }
+                routing.owned.remove(&old);
             }
-            return;
-        }
-        let shared = self.clone();
-        let result = tokio::task::spawn_blocking({
-            let instance = instance.clone();
-            move || shared.hidhide.set_hidden(&instance, hide)
-        })
-        .await;
+            if hide {
+                self.hidhide.hide(&instance, &mut routing.owned)?;
+                self.hidden.lock().expect("hidden").insert(id.clone(), instance);
+            } else if settings.emulation == EmulationTarget::NativeUsb {
+                self.hidhide.check_native_access(&instance)?;
+            }
+            Ok(())
+        })();
+        let mut problems = self.hiding_problems.lock().expect("hiding problems");
         match result {
-            Ok(Ok(())) => {
-                problem(None);
-                let mut hidden = self.hidden.lock().expect("hidden");
-                if hide {
-                    hidden.insert(id, instance);
-                } else {
-                    hidden.remove(&id);
-                }
+            Ok(()) => {
+                problems.remove(id);
             }
-            Ok(Err(err)) => {
+            Err(err) => {
                 tracing::warn!(%err, %id, "could not change hiding");
-                if hide {
-                    problem(Some(format!("HidHide refused to hide the controller (run the app as administrator): {err:#}")));
-                }
+                problems.insert(id.clone(), format!("{err:#}"));
             }
-            Err(err) => tracing::warn!(%err, "hiding task failed"),
         }
     }
 
     pub fn shutdown(&self) {
+        let mut routing = self.routing.lock().expect("routing");
+        routing.stopped = true;
         for session in self.sessions.lock().expect("sessions").iter() {
             let _ = session.commands.send(SessionCommand::Stop);
         }
-        let hidden: Vec<_> = self.hidden.lock().expect("hidden").drain().collect();
-        for (id, instance) in hidden {
-            if let Err(err) = self.hidhide.set_hidden(&instance, false) {
-                tracing::warn!(%err, %id, "could not show a controller to games again");
+        for instance in routing.owned.drain() {
+            if let Err(err) = self.hidhide.unhide(&instance) {
+                tracing::warn!(%err, %instance, "could not show a controller to games again");
             }
         }
         // Give the controller threads a moment to unplug their mirrors.
@@ -136,6 +142,31 @@ impl Shared {
 /// Whether a controller should be hidden from games: when asked, and always while a virtual
 /// pad stands in for it. Otherwise games see both and read the real pad through DirectInput,
 /// where its trigger axes land on the right stick (the camera spins when L2 is touched).
-pub fn wants_hidden(settings: &ControllerSettings) -> bool {
-    settings.hide_from_games || settings.emulation != EmulationTarget::Off
+pub fn wants_hidden(settings: &ControllerSettings, transport: Transport) -> bool {
+    if settings.emulation == EmulationTarget::NativeUsb {
+        return false;
+    }
+    settings.hide_from_games
+        || match settings.emulation {
+            EmulationTarget::Off => false,
+            EmulationTarget::DualSense => transport == Transport::Bluetooth,
+            _ => true,
+        }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wired_dualsense_profile_does_not_hide_usb_after_switching_from_bluetooth() {
+        let mut settings = ControllerSettings { emulation: EmulationTarget::DualSense, ..Default::default() };
+        assert!(!wants_hidden(&settings, Transport::Usb));
+        assert!(wants_hidden(&settings, Transport::Bluetooth));
+        settings.emulation = EmulationTarget::Xbox360;
+        assert!(wants_hidden(&settings, Transport::Usb));
+        settings.hide_from_games = true;
+        settings.emulation = EmulationTarget::NativeUsb;
+        assert!(!wants_hidden(&settings, Transport::Usb));
+    }
 }

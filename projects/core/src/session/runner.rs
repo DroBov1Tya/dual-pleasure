@@ -143,7 +143,22 @@ pub fn run(mut opened: Opened, mut ch: Channels, runtime: Handle) {
         }
         emulation.reconcile(settings.emulation);
         let game_haptics = emulation.pad().and_then(|p| p.tap());
-        haptics.reconcile(&settings.haptics, haptics_unavailable, game_haptics.as_ref());
+        let native = matches!(emulation.state(), EmulationState::Native);
+        if native {
+            // The game opens the real four-channel audio device itself. Do not mix
+            // Windows loopback or periodically overwrite the game's HID output.
+            haptics.stop(HapticsState::Off);
+            if last_command.take().is_some() {
+                if let Err(err) = opened.device.write(&crate::device::dualsense::release_usb()) {
+                    tracing::warn!(%id, %err, "could not release controller effects");
+                }
+            }
+            test = None;
+            remote = RemoteState::default();
+            remote_rumble = None;
+        } else {
+            haptics.reconcile(&settings.haptics, haptics_unavailable, game_haptics.as_ref());
+        }
 
         // What games asked of the virtual wired pad.
         let mut lost = false;
@@ -198,7 +213,7 @@ pub fn run(mut opened: Opened, mut ch: Channels, runtime: Handle) {
             now_ms: started.elapsed().as_millis() as u64,
             audio_haptics: haptics.is_active().then(|| haptics.level()),
         });
-        let feedback_state = state;
+        let feedback_state = if native { Default::default() } else { state };
 
         // Bluetooth haptics go out as soon as they are ready, between ordinary reports.
         let mut lost = false;
@@ -215,7 +230,7 @@ pub fn run(mut opened: Opened, mut ch: Channels, runtime: Handle) {
 
         let changed = last_command.as_ref() != Some(&command);
         let since = last_write.elapsed();
-        if !game_owns_output && ((changed && since >= MIN_WRITE_GAP) || since >= REFRESH) {
+        if !native && !game_owns_output && ((changed && since >= MIN_WRITE_GAP) || since >= REFRESH) {
             let report = opened.driver.encode(&command);
             if report.is_empty() {
                 // A pad we cannot send feedback to.
@@ -241,6 +256,8 @@ pub fn run(mut opened: Opened, mut ch: Channels, runtime: Handle) {
             last_telemetry = Instant::now();
             ch.telemetry.send_replace(Telemetry {
                 input: frame.input,
+                xbox: emulation.xbox,
+                bass_peaks: haptics.bass_peaks(),
                 feedback: feedback_state.clone(),
                 report_rate,
             });

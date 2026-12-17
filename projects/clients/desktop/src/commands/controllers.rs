@@ -24,3 +24,8 @@ pub fn test_rumble(engine: State<'_, Engine>, id: ControllerId, large: u8, small
         .test_rumble(&id, Rumble { large, small }, Duration::from_millis(ms.min(5000)))
         .map_err(text)
 }
+
+#[tauri::command]
+pub fn trigger_zones(effect: dp_protocol::feedback::TriggerEffect) -> [u8; 10] {
+    dp_core::trigger_zones(&effect)
+}

@@ -1,4 +1,4 @@
-// The controller page: everything to check that a pad works. Its live schematic, its state,
+// The controller page: everything to check that a pad works. Its live inputs, its state,
 // the numbers behind each control, motion sensors, and what the pad is being sent, with
 // buttons to test each motor.
 
@@ -6,14 +6,15 @@ import { store } from "../../app/state";
 import { engine } from "../../api/engine";
 import type { ControllerInfo, Telemetry } from "../../api/types";
 import { append, clear, h } from "../../ui/dom";
-import { button } from "../../ui/fields";
-import { batteryText, effectText, emulationText, hapticsText, hex, shortId, transportName } from "../../ui/format";
+import { button, note } from "../../ui/fields";
+import { effectText, emulationText, hapticsText, hex, transportName } from "../../ui/format";
 import { buildMotion } from "./motion";
 import { buildPad } from "./pad";
 
 export function renderController(el: HTMLElement, info: ControllerInfo): () => void {
   const pad = buildPad(info.kind);
-  const isPlayStation = info.kind !== "xbox";
+  const nativeUsb = info.emulation.state === "native" && info.transport === "usb";
+  const isPlayStation = info.kind !== "xbox" && info.kind !== "generic";
 
   const status = h("dl", { class: "facts" });
   const rate = h("dd", null, "—");
@@ -33,14 +34,13 @@ export function renderController(el: HTMLElement, info: ControllerInfo): () => v
     clear(status);
     append(status, [
       fact("Status", h("span", { class: "state-on" }, h("span", { class: "dot dot-on", "aria-hidden": "true" }), "Connected")),
-      fact("Connection", transportName[c.transport]),
-      fact("Battery", batteryText(c.battery)),
+      fact("Transport", transportName[c.transport]),
       h("div", null, h("dt", null, "Report rate"), rate),
       fact("Emulation", emulationText(c)),
       fact("Player slot", c.player !== null ? String(c.player + 1) : "—"),
-      isPlayStation ? fact("Hidden from games", c.hidden ? "yes" : "no") : null,
-      isDualSense ? fact("Haptics from sound", hapticsText(c.haptics)) : null,
-      fact("ID", shortId(c.id)),
+      c.transport !== "x_input" ? fact("Physical device", c.hiding_problem ? "Unconfirmed" : c.hidden ? "Hidden" : "Visible") : null,
+      isDualSense ? fact("Audio haptics", c.haptics.state === "active" ? h("span", { title: c.haptics.detail }, "Active") : hapticsText(c.haptics)) : null,
+      c.hiding_problem ? fact("HidHide", h("span", { class: "pill-warning" }, "Check Emulation")) : null,
     ]);
   };
 
@@ -54,9 +54,9 @@ export function renderController(el: HTMLElement, info: ControllerInfo): () => v
       h(
         "div",
         { class: "controller-main" },
-        h("div", { class: "stage" }, h("div", { class: "stage-pad" }, pad.svg), readouts),
+        h("div", { class: "stage" }, h("div", { class: "stage-pad" }, pad.el), readouts),
         isPlayStation ? h("div", { class: "motion-row" }, gyro.el, accel.el) : null,
-        h(
+        nativeUsb ? null : h(
           "section",
           { class: "section section-row" },
           h("h2", { class: "section-title" }, "Rumble test"),
@@ -66,11 +66,11 @@ export function renderController(el: HTMLElement, info: ControllerInfo): () => v
       h(
         "div",
         { class: "side" },
-        h("section", { class: "section" }, h("h2", { class: "section-title" }, "Status"), status),
-        h(
+        h("section", { class: "section" }, h("h2", { class: "section-title" }, "Connection"), status),
+        nativeUsb ? note("The game controls speaker effects, lights, triggers and haptics. Switch modes under Emulation to resume app controls.") : h(
           "section",
           { class: "section" },
-          h("h2", { class: "section-title" }, "What the controller receives"),
+          h("h2", { class: "section-title" }, "Feedback"),
           h(
             "div",
             { class: "meters" },
@@ -78,7 +78,7 @@ export function renderController(el: HTMLElement, info: ControllerInfo): () => v
             rumbleLarge.el,
             h("span", { class: "meter-label" }, "Small motor"),
             rumbleSmall.el,
-            isDualSense ? h("span", { class: "meter-label" }, "Haptics from sound") : null,
+            isDualSense ? h("span", { class: "meter-label" }, "Audio haptics") : null,
             isDualSense ? hapticsLevel.el : null,
           ),
           sent,
@@ -92,10 +92,12 @@ export function renderController(el: HTMLElement, info: ControllerInfo): () => v
     pad.update(t);
     rate.textContent = t.report_rate ? `${t.report_rate} Hz` : "—";
     drawReadouts(readouts, t, isPlayStation);
-    rumbleLarge.set(t.feedback.rumble.large);
-    rumbleSmall.set(t.feedback.rumble.small);
-    hapticsLevel.set(t.feedback.haptics_level);
-    drawSent(sent, t, info);
+    if (!nativeUsb) {
+      rumbleLarge.set(t.feedback.rumble.large);
+      rumbleSmall.set(t.feedback.rumble.small);
+      hapticsLevel.set(t.feedback.haptics_level);
+      drawSent(sent, t, info);
+    }
     if (isPlayStation) {
       gyro.push(t.input.motion.gyro);
       accel.push(t.input.motion.accel);
@@ -140,7 +142,7 @@ function drawReadouts(el: HTMLElement, t: Telemetry, playstation: boolean): void
     fact("Right stick", `${i.right_stick.x}, ${i.right_stick.y}`),
     fact(playstation ? "L2" : "LT", String(i.left_trigger)),
     fact(playstation ? "R2" : "RT", String(i.right_trigger)),
-    playstation ? fact("Touches", touch || "no") : null,
+    playstation ? fact("Touchpad", touch || "—") : null,
   ]);
 }
 
@@ -149,7 +151,7 @@ function drawSent(el: HTMLElement, t: Telemetry, info: ControllerInfo): void {
   const swatch = h("span", { class: "swatch", style: { background: hex(f.light) } });
   clear(el);
   append(el, [
-    fact("Game asks for", `${f.game_rumble.large} / ${f.game_rumble.small}`),
+    fact("Game rumble", `${f.game_rumble.large} / ${f.game_rumble.small}`),
     info.kind !== "xbox" ? fact("Light bar", h("span", { class: "swatch-row" }, swatch, hex(f.light))) : null,
   ]);
   if (info.kind === "dual_sense" || info.kind === "dual_sense_edge") {

@@ -1,12 +1,9 @@
-// The frame of the window: controllers on the left; on the right, the open controller's
-// summary (its battery large, its state, quick actions), its tabs and the open tab's page.
-
 import { engine } from "../api/engine";
 import type { ControllerInfo } from "../api/types";
 import { pagesFor, renderAppSettings, renderEmpty } from "../pages";
 import { renderSidebar } from "../sidebar";
-import { clear, h } from "../ui/dom";
-import { kindName, shortId, targetName, transportName } from "../ui/format";
+import { append, clear, h } from "../ui/dom";
+import { kindName, targetName, transportName } from "../ui/format";
 import { icon, type IconName } from "../ui/icons";
 import { applyPadGlow } from "./accent";
 import { store } from "./state";
@@ -33,7 +30,8 @@ export function mountShell(root: HTMLElement): void {
   const render = () => {
     renderSidebar(sidebar);
     const c = store.current;
-    const key = store.view === "app" ? "app" : c ? `${c.id}/${store.tab}/${c.kind}` : "empty";
+    const nativeUsb = c?.emulation.state === "native" && c.transport === "usb";
+    const key = store.view === "app" ? "app" : c ? `${c.id}/${store.tab}/${c.kind}/${c.transport}/${nativeUsb}` : "empty";
     if (key === shown) {
       if (c && summary) fillSummary(summary, c);
       return;
@@ -59,10 +57,10 @@ export function mountShell(root: HTMLElement): void {
       inner.append(renderEmpty());
       return;
     }
-    const pages = pagesFor(c.kind);
+    const pages = pagesFor(c.kind).filter(p => !nativeUsb || ["controller", "emulation", "details"].includes(p.id));
     if (!pages.some((p) => p.id === store.tab)) store.tab = pages[0].id;
     const page = pages.find((p) => p.id === store.tab)!;
-    summary = h("header", { class: "summary" + (sameController ? "" : " is-entering") });
+    summary = h("header", { class: "summary" });
     fillSummary(summary, c);
 
     const step = (by: number) => {
@@ -132,7 +130,8 @@ export function mountShell(root: HTMLElement): void {
     focusTab = false;
 
     void Promise.resolve(page.render(body, c)).then((stop) => {
-      if (stop) cleanup = stop;
+      if (stop && body.isConnected) cleanup = stop;
+      else if (stop) stop();
     });
   };
 
@@ -142,11 +141,10 @@ export function mountShell(root: HTMLElement): void {
   render();
 }
 
-/** The account-style summary: who the pad is, its battery large, its state, quick actions. */
+
 function fillSummary(el: HTMLElement, c: ControllerInfo): void {
   clear(el);
   const b = c.battery;
-  const pages = pagesFor(c.kind).map((p) => p.id);
   const low = b !== null && b.percent < 20 && b.charge === "discharging";
   const percent = b ? (b.charge === "full" ? 100 : b.percent) : null;
   const caption = !b
@@ -163,62 +161,30 @@ function fillSummary(el: HTMLElement, c: ControllerInfo): void {
 
   const pills: HTMLElement[] = [pill(c.transport === "bluetooth" ? "bluetooth" : c.transport === "usb" ? "usb" : "link", transportName[c.transport])];
   const e = c.emulation;
+  const nativeUsb = e.state === "native" && c.transport === "usb";
+  if (nativeUsb) pills.push(pill("layers", "Native USB", "positive"));
   if (e.state === "active") pills.push(pill("layers", `As ${targetName[e.detail]}`, "positive"));
   if (e.state === "starting") pills.push(pill("layers", `${targetName[e.detail]}, connecting`));
-  if (e.state === "failed") pills.push(pill("alert", "Emulation off: see Emulation", "warning"));
-  if (c.hiding_problem) pills.push(pill("alert", "Games see this controller twice", "warning"));
-  if (c.player !== null) pills.push(pill("gamepad", `Player ${c.player + 1}`));
+  if (e.state === "failed") pills.push(pill("alert", "Emulation failed", "warning"));
+  if (c.hiding_problem) pills.push(pill("alert", "Check HidHide", "warning"));
+  if (c.player !== null) pills.push(pill("player", `Player ${c.player + 1}`));
 
-  const actions: [IconName, string, (from: HTMLElement) => void][] = [
-    [
-      "vibrate",
-      "Rumble",
-      (from) => {
-        void engine.testRumble(c.id, 220, 220, 700).catch(() => {});
-        // The icon shakes for as long as the pad does.
-        from.classList.remove("is-buzzing");
-        void from.offsetWidth;
-        from.classList.add("is-buzzing");
-      },
-    ],
-  ];
-  if (pages.includes("lighting")) actions.push(["bulb", "Lighting", () => store.open("controller", "lighting")]);
-  if (pages.includes("triggers")) actions.push(["trigger", "Triggers", () => store.open("controller", "triggers")]);
-  if (pages.includes("emulation")) actions.push(["layers", "Emulation", () => store.open("controller", "emulation")]);
-
-  const level = h("span", { class: "battery-level" });
-  if (percent !== null) level.style.width = `${percent}%`;
-
-  el.append(
-    h(
-      "div",
-      { class: "summary-who" },
-      h("span", { class: "avatar avatar-lg avatar-glow" }, icon("gamepad", 24)),
-      h("div", null, h("h1", { class: "summary-name" }, kindName[c.kind]), h("p", { class: "summary-id" }, shortId(c.id))),
-    ),
-    h(
-      "div",
-      { class: "summary-figure" },
-      h("span", { class: "summary-number" }, percent !== null ? String(percent) : "—"),
-      b ? h("span", { class: "summary-unit" }, "%") : null,
-    ),
-    h(
-      "p",
-      { class: "summary-caption" + (low ? " is-low" : "") + (b && b.charge !== "discharging" ? " is-charging" : "") },
-      b ? h("span", { class: "battery", "aria-hidden": "true" }, level) : null,
-      b && b.charge === "charging" ? icon("bolt", 14) : null,
-      h("span", null, caption),
-    ),
+  const level = h("span", { class: "battery-level", style: { width: `${percent ?? 0}%` } });
+  const test = h("button", { type: "button", class: "rumble-test" }, icon("vibrate", 17), "Test rumble");
+  test.addEventListener("click", () => {
+    void engine.testRumble(c.id, 220, 220, 700).catch(console.error);
+    test.classList.remove("is-buzzing");
+    void test.offsetWidth;
+    test.classList.add("is-buzzing");
+  });
+  append(el, [
+    h("h1", { class: "summary-name" }, kindName[c.kind]),
     h("div", { class: "pills" }, ...pills),
-    h(
-      "div",
-      { class: "actions" },
-      ...actions.map(([name, label, run]) => {
-        const circle = h("span", { class: "action-circle" }, icon(name, 22));
-        return h("button", { type: "button", class: "action", onclick: () => run(circle) }, circle, h("span", { class: "action-label" }, label));
-      }),
-    ),
-  );
+    b ? h("span", { class: "summary-caption" + (low ? " is-low" : ""), title: caption },
+      h("span", { class: "battery", "aria-hidden": "true" }, level),
+      b.charge === "charging" ? icon("bolt", 14) : null, `${percent}%`) : null,
+    nativeUsb ? null : test,
+  ]);
 }
 
 function pill(name: IconName, text: string, tone: "neutral" | "positive" | "warning" = "neutral"): HTMLElement {
