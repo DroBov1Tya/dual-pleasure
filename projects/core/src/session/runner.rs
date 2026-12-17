@@ -48,6 +48,7 @@ pub fn initial_info(opened: &Opened) -> ControllerInfo {
         hidden: false,
         hiding_problem: None,
         haptics: HapticsState::Off,
+        details: opened.details.clone(),
     }
 }
 
@@ -216,12 +217,18 @@ pub fn run(mut opened: Opened, mut ch: Channels, runtime: Handle) {
         let since = last_write.elapsed();
         if !game_owns_output && ((changed && since >= MIN_WRITE_GAP) || since >= REFRESH) {
             let report = opened.driver.encode(&command);
-            if let Err(err) = opened.device.write(&report) {
-                tracing::info!(%id, %err, "controller stopped taking output");
-                break;
+            if report.is_empty() {
+                // A pad we cannot send feedback to.
+                last_write = Instant::now();
+                last_command = Some(command);
+            } else {
+                if let Err(err) = opened.device.write(&report) {
+                    tracing::info!(%id, %err, "controller stopped taking output");
+                    break;
+                }
+                last_write = Instant::now();
+                last_command = Some(command);
             }
-            last_write = Instant::now();
-            last_command = Some(command);
         }
 
         // What clients see.
@@ -241,10 +248,16 @@ pub fn run(mut opened: Opened, mut ch: Channels, runtime: Handle) {
         ch.info.send_if_modified(|info| {
             let next_battery = frame.battery;
             let next_haptics = haptics.state();
+            let next_layout = opened.driver.layout();
+            let next_port = emulation.virtual_port();
+            let details_changed = info.details.layout != next_layout || info.details.virtual_port != next_port;
+            info.details.layout = next_layout;
+            info.details.virtual_port = next_port;
             let changed = info.battery != next_battery
                 || info.emulation != emulation.state()
                 || info.player != player
-                || info.haptics != next_haptics;
+                || info.haptics != next_haptics
+                || details_changed;
             info.haptics = next_haptics;
             info.battery = next_battery;
             info.emulation = emulation.state();

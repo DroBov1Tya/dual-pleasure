@@ -87,7 +87,7 @@ fn device(index: usize, info: &ControllerInfo) -> Value {
         ControllerKind::DualSense => 0,
         ControllerKind::DualSenseEdge => 1,
         ControllerKind::DualShock4 => 2,
-        ControllerKind::Xbox => 3,
+        ControllerKind::Xbox | ControllerKind::Generic => 3,
     };
     json!({
         "Index": index,

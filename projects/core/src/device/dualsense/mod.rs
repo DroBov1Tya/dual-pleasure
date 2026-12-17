@@ -27,6 +27,8 @@ pub struct Prepared {
     pub mac: Option<[u8; 6]>,
     /// The firmware supports the improved rumble emulation.
     pub vibration_v2: bool,
+    /// The firmware's update version, as 0x0224 for 2.24.
+    pub firmware: Option<u16>,
 }
 /// Feature report whose read switches a Bluetooth pad to full reports.
 const FEATURE_CALIBRATION: u8 = 0x05;
@@ -43,7 +45,7 @@ pub fn prepare(device: &HidDevice, transport: Transport, edge: bool) -> Prepared
         None => transport == Transport::Bluetooth,
     };
     tracing::debug!(?mac, vibration_v2, "DualSense ready");
-    Prepared { reachable, mac, vibration_v2 }
+    Prepared { reachable, mac, vibration_v2, firmware }
 }
 
 fn firmware_update_version(device: &HidDevice) -> Option<u16> {

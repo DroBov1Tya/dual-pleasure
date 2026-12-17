@@ -124,6 +124,7 @@ pub fn infos(shared: &Shared) -> Vec<ControllerInfo> {
                 hidden: false,
                 hiding_problem: None,
                 haptics: HapticsState::Off,
+                details: Default::default(),
             })
         })
         .collect()

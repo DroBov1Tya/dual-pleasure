@@ -16,6 +16,18 @@ const info: ControllerInfo = {
   player: 0,
   hidden: false,
   hiding_problem: null,
+  details: {
+    name: "DualSense Wireless Controller",
+    manufacturer: "Sony Interactive Entertainment",
+    vendor_id: 0x054c,
+    product_id: 0x0ce6,
+    serial: null,
+    firmware: "2.24",
+    path: "\\\\?\\hid#{00001124-0000-1000-8000-00805f9b34fb}_vid&0002054c_pid&0ce6#9&1ab&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+    connected_at_ms: Date.now() - 754_000,
+    virtual_port: 3,
+    layout: null,
+  },
   haptics: { state: "active", detail: "Speakers (DualSense Wireless Controller)" },
 };
 

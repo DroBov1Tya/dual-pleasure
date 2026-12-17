@@ -52,6 +52,14 @@ impl Emulation {
         self.state.clone()
     }
 
+    /// The usbip-win2 port of the virtual pad, once attached.
+    pub fn virtual_port(&self) -> Option<u32> {
+        match self.pad.as_ref()?.state() {
+            PadState::Attached(port) => Some(port),
+            _ => None,
+        }
+    }
+
     /// What the game sent to an Xbox 360 or DualShock 4 mirror.
     pub fn game_feedback(&self) -> GameFeedback {
         self.pad.as_ref().map(UsbipPad::feedback).unwrap_or_default()

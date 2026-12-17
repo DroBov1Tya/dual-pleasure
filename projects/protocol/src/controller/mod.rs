@@ -7,6 +7,6 @@ mod kind;
 mod telemetry;
 
 pub use id::ControllerId;
-pub use info::{Battery, ChargeState, ControllerInfo, EmulationState, HapticsState};
+pub use info::{Battery, ChargeState, ControllerDetails, ControllerInfo, EmulationState, HapticsState};
 pub use kind::{ControllerKind, Transport};
 pub use telemetry::Telemetry;

@@ -7,6 +7,7 @@ export const kindName: Record<ControllerKind, string> = {
   dual_sense_edge: "DualSense Edge",
   dual_shock4: "DualShock 4",
   xbox: "Xbox",
+  generic: "Gamepad",
 };
 
 export const transportName: Record<Transport, string> = {

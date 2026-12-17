@@ -19,6 +19,29 @@ pub struct ControllerInfo {
     #[serde(default)]
     pub hiding_problem: Option<String>,
     pub haptics: HapticsState,
+    #[serde(default)]
+    pub details: ControllerDetails,
+}
+
+/// Everything else known about a controller, for its details page.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ControllerDetails {
+    /// What the device calls itself.
+    pub name: Option<String>,
+    pub manufacturer: Option<String>,
+    pub vendor_id: u16,
+    pub product_id: u16,
+    pub serial: Option<String>,
+    pub firmware: Option<String>,
+    /// The system's path to the device.
+    pub path: Option<String>,
+    /// When the app opened it, in milliseconds since the Unix epoch.
+    pub connected_at_ms: u64,
+    /// The port of its virtual pad in usbip-win2, while one is attached.
+    pub virtual_port: Option<u32>,
+    /// How a generic gamepad was read: its axes, hat and buttons.
+    pub layout: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
