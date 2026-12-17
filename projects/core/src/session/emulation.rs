@@ -89,10 +89,10 @@ impl Emulation {
     fn start_wired(&mut self) -> EmulationState {
         let is_dualsense = matches!(self.kind, ControllerKind::DualSense | ControllerKind::DualSenseEdge);
         if !is_dualsense {
-            return EmulationState::Failed("виртуальный проводной режим есть только у DualSense".into());
+            return EmulationState::Failed("only a DualSense can be shown as a wired DualSense".into());
         }
         if self.transport != Transport::Bluetooth {
-            return EmulationState::Failed("по кабелю игры и так видят DualSense: выберите «Без эмуляции»".into());
+            return EmulationState::Failed("on a cable games already see the DualSense: choose \"No emulation\"".into());
         }
         match WiredPad::start(&self.runtime) {
             Ok(wired) => {

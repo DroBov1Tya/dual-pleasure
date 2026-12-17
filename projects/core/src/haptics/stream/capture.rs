@@ -19,9 +19,9 @@ pub struct Capture {
 /// the one captured: the pad itself, which would feed back.
 pub fn open(rate: u32, cutoff_hz: f32, avoid: Option<&str>, shared: &Arc<Shared>) -> Result<Capture, String> {
     let host = cpal::default_host();
-    let source = host.default_output_device().ok_or("в Windows нет устройства вывода звука")?;
+    let source = host.default_output_device().ok_or("Windows has no audio output device")?;
     if avoid.is_some_and(|a| a == name(&source)) {
-        return Err("звук Windows выводится на сам DualSense: выберите другое устройство вывода по умолчанию".into());
+        return Err("Windows plays its sound on the DualSense itself: choose another default output device".into());
     }
     // Loopback: an output device opened for input records what it plays.
     let config = source.default_output_config().map_err(|e| e.to_string())?;
@@ -42,10 +42,10 @@ pub fn open(rate: u32, cutoff_hz: f32, avoid: Option<&str>, shared: &Arc<Shared>
                 chain.process(samples, channels, &mut processed);
                 producer.push_slice(&processed);
             },
-            move |err| fail.fail(format!("захват звука: {err}")),
+            move |err| fail.fail(format!("audio capture: {err}")),
             None,
         )
-        .map_err(|e| format!("захват звука Windows: {e}"))?;
+        .map_err(|e| format!("capturing Windows audio: {e}"))?;
     stream.play().map_err(|e| e.to_string())?;
     Ok(Capture { stream, haptics: consumer })
 }

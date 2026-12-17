@@ -3,16 +3,16 @@
 import type { TriggerEffect, TriggerMode } from "../../api/types";
 
 export const PRESETS: { name: string; effect: TriggerEffect }[] = [
-  { name: "Пистолет", effect: { mode: "weapon", start: 3, end: 5, strength: 8 } },
-  { name: "Тугой спуск", effect: { mode: "weapon", start: 2, end: 7, strength: 8 } },
-  { name: "Автомат", effect: { mode: "vibration", position: 3, amplitude: 8, frequency: 18 } },
-  { name: "Пулемёт", effect: { mode: "machine", start: 1, end: 9, amplitude_a: 7, amplitude_b: 3, frequency: 12, period: 4 } },
-  { name: "Лук", effect: { mode: "bow", start: 1, end: 6, strength: 6, snap_force: 8 } },
-  { name: "Галоп", effect: { mode: "galloping", start: 0, end: 9, first_foot: 2, second_foot: 5, frequency: 4 } },
-  { name: "Педаль газа", effect: { mode: "slope", start: 0, end: 9, start_strength: 1, end_strength: 6 } },
-  { name: "Тормоз", effect: { mode: "feedback", start: 2, strength: 7 } },
-  { name: "Мягкое", effect: { mode: "feedback", start: 0, strength: 2 } },
-  { name: "Без эффекта", effect: { mode: "off" } },
+  { name: "Pistol", effect: { mode: "weapon", start: 3, end: 5, strength: 8 } },
+  { name: "Stiff trigger", effect: { mode: "weapon", start: 2, end: 7, strength: 8 } },
+  { name: "Assault rifle", effect: { mode: "vibration", position: 3, amplitude: 8, frequency: 18 } },
+  { name: "Machine gun", effect: { mode: "machine", start: 1, end: 9, amplitude_a: 7, amplitude_b: 3, frequency: 12, period: 4 } },
+  { name: "Bow", effect: { mode: "bow", start: 1, end: 6, strength: 6, snap_force: 8 } },
+  { name: "Galloping", effect: { mode: "galloping", start: 0, end: 9, first_foot: 2, second_foot: 5, frequency: 4 } },
+  { name: "Gas pedal", effect: { mode: "slope", start: 0, end: 9, start_strength: 1, end_strength: 6 } },
+  { name: "Brake", effect: { mode: "feedback", start: 2, strength: 7 } },
+  { name: "Soft", effect: { mode: "feedback", start: 0, strength: 2 } },
+  { name: "No effect", effect: { mode: "off" } },
 ];
 
 export function defaultFor(mode: TriggerMode): TriggerEffect {
@@ -44,20 +44,20 @@ export function defaultFor(mode: TriggerMode): TriggerEffect {
 
 /** Per-parameter ranges and Russian names, for the editor. */
 export const PARAMS: Record<string, { label: string; min: number; max: number; unit?: string }> = {
-  start: { label: "Начало", min: 0, max: 9 },
-  end: { label: "Конец", min: 1, max: 9 },
-  position: { label: "С позиции", min: 0, max: 9 },
-  strength: { label: "Сила", min: 1, max: 8 },
-  amplitude: { label: "Амплитуда", min: 1, max: 8 },
-  frequency: { label: "Частота", min: 1, max: 255, unit: " Гц" },
-  snap_force: { label: "Сила отдачи", min: 1, max: 8 },
-  first_foot: { label: "Первый удар", min: 0, max: 6 },
-  second_foot: { label: "Второй удар", min: 1, max: 7 },
-  amplitude_a: { label: "Амплитуда A", min: 0, max: 7 },
-  amplitude_b: { label: "Амплитуда B", min: 0, max: 7 },
-  period: { label: "Период", min: 0, max: 255 },
-  start_strength: { label: "Сила в начале", min: 1, max: 8 },
-  end_strength: { label: "Сила в конце", min: 1, max: 8 },
+  start: { label: "Start", min: 0, max: 9 },
+  end: { label: "End", min: 1, max: 9 },
+  position: { label: "From position", min: 0, max: 9 },
+  strength: { label: "Strength", min: 1, max: 8 },
+  amplitude: { label: "Amplitude", min: 1, max: 8 },
+  frequency: { label: "Frequency", min: 1, max: 255, unit: " Hz" },
+  snap_force: { label: "Snap force", min: 1, max: 8 },
+  first_foot: { label: "First beat", min: 0, max: 6 },
+  second_foot: { label: "Second beat", min: 1, max: 7 },
+  amplitude_a: { label: "Amplitude A", min: 0, max: 7 },
+  amplitude_b: { label: "Amplitude B", min: 0, max: 7 },
+  period: { label: "Period", min: 0, max: 255 },
+  start_strength: { label: "Strength at start", min: 1, max: 8 },
+  end_strength: { label: "Strength at end", min: 1, max: 8 },
 };
 
 /** The force each of the ten zones gets, 0..8, for the zone strip. */

@@ -43,7 +43,7 @@ impl Haptics {
     pub fn unavailable(kind: ControllerKind) -> Option<&'static str> {
         match kind {
             ControllerKind::DualSense | ControllerKind::DualSenseEdge => None,
-            _ => Some("есть только у DualSense"),
+            _ => Some("only the DualSense has it"),
         }
     }
 

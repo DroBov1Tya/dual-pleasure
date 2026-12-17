@@ -94,7 +94,7 @@ export function drawPlayStation(kind: ControllerKind): PadArt {
   const isDs4 = kind === "dual_shock4";
   const isEdge = kind === "dual_sense_edge";
   const look = isDs4 ? DUALSHOCK4 : DUALSENSE;
-  const svg = svgRoot(`Контроллер ${isDs4 ? "DualShock 4" : isEdge ? "DualSense Edge" : "DualSense"} с нажатыми кнопками`);
+  const svg = svgRoot(`${isDs4 ? "DualShock 4" : isEdge ? "DualSense Edge" : "DualSense"} controller showing the buttons held`);
   const defs = new Defs();
   const buttons = new Map<ButtonName, SVGElement>();
   stickDefs(defs);

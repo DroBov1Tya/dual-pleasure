@@ -19,11 +19,11 @@ export function renderEmpty(): HTMLElement {
     "div",
     { class: "empty" },
     h("div", { class: "empty-art", "aria-hidden": "true" }),
-    h("h1", null, "Подключите контроллер"),
+    h("h1", null, "Connect a controller"),
     h(
       "p",
       null,
-      "DualSense, DualSense Edge и DualShock 4 — по USB или Bluetooth. Xbox-геймпады появятся здесь сами. Как только контроллер подключится, откроется его страница.",
+      "Connect a DualSense, DualSense Edge or DualShock 4 by USB or Bluetooth. Xbox controllers show up here on their own. The controller's page opens as soon as it connects.",
     ),
     drivers,
   );

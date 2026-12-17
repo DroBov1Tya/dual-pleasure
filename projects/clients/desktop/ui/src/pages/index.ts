@@ -17,11 +17,11 @@ export interface Page {
   render(el: HTMLElement, info: ControllerInfo): void | (() => void) | Promise<void | (() => void)>;
 }
 
-const controller: Page = { id: "controller", title: "Контроллер", render: renderController };
-const lighting: Page = { id: "lighting", title: "Подсветка", render: renderLighting };
-const triggers: Page = { id: "triggers", title: "Триггеры", render: renderTriggers };
-const rumble: Page = { id: "rumble", title: "Вибрация", render: renderRumble };
-const emulation: Page = { id: "emulation", title: "Эмуляция", render: renderEmulation };
+const controller: Page = { id: "controller", title: "Controller", render: renderController };
+const lighting: Page = { id: "lighting", title: "Lighting", render: renderLighting };
+const triggers: Page = { id: "triggers", title: "Triggers", render: renderTriggers };
+const rumble: Page = { id: "rumble", title: "Vibration", render: renderRumble };
+const emulation: Page = { id: "emulation", title: "Emulation", render: renderEmulation };
 
 export function pagesFor(kind: ControllerKind): Page[] {
   switch (kind) {

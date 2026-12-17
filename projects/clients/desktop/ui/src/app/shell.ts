@@ -84,9 +84,9 @@ function updateHeader(header: HTMLElement): void {
     h(
       "dl",
       { class: "pad-facts" },
-      h("div", null, h("dt", null, "Связь"), h("dd", null, transportName[c.transport])),
-      h("div", null, h("dt", null, "Заряд"), h("dd", null, batteryText(c.battery))),
-      c.player !== null ? h("div", null, h("dt", null, "Игрок"), h("dd", null, String(c.player + 1))) : null,
+      h("div", null, h("dt", null, "Connection"), h("dd", null, transportName[c.transport])),
+      h("div", null, h("dt", null, "Battery"), h("dd", null, batteryText(c.battery))),
+      c.player !== null ? h("div", null, h("dt", null, "Player"), h("dd", null, String(c.player + 1))) : null,
     ),
   );
 }

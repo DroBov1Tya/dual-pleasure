@@ -1,6 +1,6 @@
 # Dual Pleasure
 
-DualSense, DualSense Edge, DualShock 4 and Xbox controllers on Windows, with full feedback:
+DualSense, DualSense Edge, DualShock 4 and Xbox controllers, with full feedback:
 rumble, adaptive triggers, the light bar, player LEDs and the mic LED. Rust and Tauri 2.
 
 ## What it does
@@ -52,6 +52,19 @@ rumble, adaptive triggers, the light bar, player LEDs and the mic LED. Rust and 
 - **Mod API** on UDP `127.0.0.1:6969`: our own JSON packets, plus **DualSenseX mod packets**
   (`instructions[]`). Mod commands expire after 60 seconds without a new packet.
 
+## Platforms
+
+| | Windows | macOS | Linux |
+|---|---|---|---|
+| Input, battery, live controller view | ✓ | ✓ | ✓ |
+| Rumble, adaptive triggers, lights, mod API | ✓ | ✓ | ✓ |
+| Bluetooth haptics from the wired DualSense mode | ✓ | | |
+| Haptics from sound (captures system audio) | ✓ | | |
+| Xbox 360 / DualShock 4 emulation, HidHide, wired DualSense | ✓ | | |
+| Xbox controllers (XInput) | ✓ | | |
+
+Linux needs read and write access to the pad's hidraw device (a udev rule for VID 054C).
+
 ## What you need on Windows
 
 - [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases) for emulation.
@@ -82,6 +95,20 @@ Engine tests (they run on any OS):
 ```bash
 cargo test -p dp-protocol -p dp-core
 ```
+
+## Releases
+
+Pushing a version tag builds every platform on GitHub Actions and attaches the installers to
+a draft release:
+
+```bash
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+Windows gets NSIS and MSI, macOS gets DMG (Apple Silicon and Intel), Linux gets AppImage,
+deb and rpm. The version comes from the tag. Every push to `main` and every pull request runs
+the engine tests on all three platforms (`.github/workflows/ci.yml`).
 
 ## Structure
 

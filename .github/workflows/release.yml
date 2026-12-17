@@ -1,0 +1,86 @@
+# Builds Dual Pleasure for every platform when a version tag is pushed (v1.2.3), and puts
+# the installers on a draft GitHub release for review before it is published.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows x64
+            runner: windows-latest
+            target: x86_64-pc-windows-msvc
+          - name: macOS Apple Silicon
+            runner: macos-latest
+            target: aarch64-apple-darwin
+          - name: macOS Intel
+            runner: macos-latest
+            target: x86_64-apple-darwin
+          - name: Linux x64
+            runner: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Linux libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libudev-dev libasound2-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: projects/clients/desktop/package-lock.json
+
+      - name: Frontend dependencies
+        working-directory: projects/clients/desktop
+        run: npm ci
+
+      - name: Engine tests
+        if: matrix.target != 'x86_64-apple-darwin'
+        run: cargo test -p dp-protocol -p dp-core
+
+      - name: Version from the tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        working-directory: projects/clients/desktop
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          node -e "const f='tauri.conf.json';const c=require('./'+f);c.version='$version';require('fs').writeFileSync(f,JSON.stringify(c,null,2)+'\n')"
+
+      - name: Build and upload
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: projects/clients/desktop
+          args: --target ${{ matrix.target }}
+          tagName: ${{ github.ref_name }}
+          releaseName: Dual Pleasure ${{ github.ref_name }}
+          releaseBody: |
+            Installers for Windows (NSIS and MSI), macOS (DMG, Apple Silicon and Intel) and Linux (AppImage, deb, rpm).
+
+            Windows: install ViGEmBus for Xbox 360 / DualShock 4 emulation, and usbip-win2 with HidHide for the wired DualSense mode. The builds are not code-signed.
+          releaseDraft: true
+          prerelease: false

@@ -10,7 +10,7 @@ export function renderSidebar(el: HTMLElement): void {
   clear(el);
   el.append(
     h("div", { class: "brand" }, h("span", { class: "brand-mark", "aria-hidden": "true" }), "Dual Pleasure"),
-    h("h2", { class: "sidebar-title" }, store.controllers.length ? "Контроллеры" : "Нет контроллеров"),
+    h("h2", { class: "sidebar-title" }, store.controllers.length ? "Controllers" : "No controllers"),
   );
   const list = h("ul", { class: "pad-list" });
   for (const c of store.controllers) list.append(item(c));
@@ -24,7 +24,7 @@ export function renderSidebar(el: HTMLElement): void {
         "aria-current": store.view === "app" ? "page" : undefined,
         onclick: () => store.open("app"),
       },
-      "Настройки приложения",
+      "App settings",
     ),
   );
 }
@@ -42,7 +42,7 @@ function item(c: ControllerInfo): HTMLElement {
         "span",
         { class: "pad-item-meta" },
         h("span", { class: "dot dot-on", "aria-hidden": "true" }),
-        `Подключён, ${transportName[c.transport]}`,
+        `Connected, ${transportName[c.transport]}`,
       ),
       battery(c),
     ),
@@ -61,5 +61,5 @@ function battery(c: ControllerInfo): HTMLElement | null {
     s("rect", { x: 2, y: 2, width: (19 * b.percent) / 100, height: 8, rx: 1.5, fill: "currentColor" }),
   );
   const label = b.charge === "full" ? "100%" : `${b.percent}%${b.charge === "charging" ? " ⚡" : ""}`;
-  return h("span", { class: "pad-item-battery", title: "Заряд" }, icon, label);
+  return h("span", { class: "pad-item-battery", title: "Battery" }, icon, label);
 }

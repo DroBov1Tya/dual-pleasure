@@ -15,7 +15,7 @@ const info: ControllerInfo = {
   emulation: { state: "active", detail: "xbox360" },
   player: 0,
   hidden: false,
-  haptics: { state: "active", detail: "Динамики (DualSense Wireless Controller)" },
+  haptics: { state: "active", detail: "Speakers (DualSense Wireless Controller)" },
 };
 
 const settings: ControllerSettings = {
@@ -88,6 +88,6 @@ export const demo = {
     remote_api_port: app.remote_api.enabled ? app.remote_api.port : null,
     settings_path: "C:\\Users\\you\\AppData\\Roaming\\DualPleasure\\settings.json",
   }),
-  audioOutputs: async () => ["Динамики (Realtek Audio)", "Динамики (DualSense Wireless Controller)", "Наушники (USB Headset)"],
+  audioOutputs: async () => ["Speakers (Realtek Audio)", "Speakers (DualSense Wireless Controller)", "Headphones (USB Headset)"],
   onControllers: async (_f: (list: ControllerInfo[]) => void) => () => {},
 };

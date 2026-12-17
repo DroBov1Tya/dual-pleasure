@@ -12,27 +12,27 @@ export async function renderTriggers(el: HTMLElement, info: ControllerInfo): Pro
   const edit = (f: () => void) => store.edit(info.id, f);
 
   el.append(
-    note("Эффект применяется сразу — нажмите триггер, чтобы почувствовать. Зоны — это ход триггера от отпущенного (слева) до нажатого до упора (справа)."),
+    note("Effects apply at once: pull the trigger to feel them. Zones run along the trigger's travel, from released (left) to fully pulled (right)."),
     h(
       "div",
       { class: "two-columns" },
-      triggerEditor("Левый триггер (L2)", t.left, (e) => edit(() => (t.left = e))),
-      triggerEditor("Правый триггер (R2)", t.right, (e) => edit(() => (t.right = e))),
+      triggerEditor("Left trigger (L2)", t.left, (e) => edit(() => (t.left = e))),
+      triggerEditor("Right trigger (R2)", t.right, (e) => edit(() => (t.right = e))),
     ),
     section(
-      "Вибрация и моды",
+      "Rumble and mods",
       toggleRow(
-        "Триггеры вибрируют вместе с игрой",
+        "Triggers rumble with the game",
         t.rumble_to_triggers,
         (v) => edit(() => (t.rumble_to_triggers = v)),
-        "Когда игра включает вибрацию, левый триггер дрожит с большим мотором, правый — с малым. Работает в любой игре с поддержкой Xbox-геймпада.",
+        "When the game rumbles, the left trigger buzzes with the large motor and the right one with the small motor. Works in any game that supports an Xbox controller.",
       ),
-      field("Сила вибрации триггеров", slider({ value: t.rumble_to_triggers_strength, min: 0, max: 100, unit: "%", onInput: (v) => edit(() => (t.rumble_to_triggers_strength = v)) })),
+      field("Trigger rumble strength", slider({ value: t.rumble_to_triggers_strength, min: 0, max: 100, unit: "%", onInput: (v) => edit(() => (t.rumble_to_triggers_strength = v)) })),
       toggleRow(
-        "Разрешить модам менять триггеры и подсветку",
+        "Let mods change the triggers and lights",
         t.allow_remote,
         (v) => edit(() => (t.allow_remote = v)),
-        "Моды для игр (в том числе для DualSenseX) присылают свои эффекты; через минуту без команд контроллер возвращается к настройкам выше.",
+        "Game mods, including those made for DualSenseX, send their own effects. A minute after the last command, the controller returns to the settings above.",
       ),
     ),
   );

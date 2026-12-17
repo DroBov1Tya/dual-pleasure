@@ -16,16 +16,16 @@ export const transportName: Record<Transport, string> = {
 };
 
 export const targetName: Record<EmulationTarget, string> = {
-  off: "Выключена",
+  off: "Off",
   xbox360: "Xbox 360",
   dual_shock4: "DualShock 4",
-  dual_sense: "Проводной DualSense",
+  dual_sense: "Wired DualSense",
 };
 
 export function batteryText(b: Battery | null): string {
-  if (!b) return "нет данных";
-  if (b.charge === "full") return "100%, заряжен";
-  if (b.charge === "charging") return `${b.percent}%, заряжается`;
+  if (!b) return "unknown";
+  if (b.charge === "full") return "100%, charged";
+  if (b.charge === "charging") return `${b.percent}%, charging`;
   return `${b.percent}%`;
 }
 
@@ -33,26 +33,26 @@ export function emulationText(info: ControllerInfo): string {
   const e = info.emulation;
   switch (e.state) {
     case "native":
-      return "Не нужна: игры видят геймпад сами";
+      return "Not needed: games see this pad directly";
     case "off":
-      return "Выключена";
+      return "Off";
     case "starting":
-      return `${targetName[e.detail]}, подключается…`;
+      return `${targetName[e.detail]}, connecting…`;
     case "active":
-      return `${targetName[e.detail]}, работает`;
+      return `${targetName[e.detail]}, running`;
     case "failed":
-      return `Не запустилась: ${e.detail}`;
+      return `Did not start: ${e.detail}`;
   }
 }
 
 export function driverText(d: DriverState): string {
   switch (d.state) {
     case "ready":
-      return "установлен";
+      return "installed";
     case "missing":
-      return "не установлен";
+      return "not installed";
     case "unsupported":
-      return "только в Windows";
+      return "Windows only";
     case "error":
       return d.detail;
   }
@@ -68,17 +68,17 @@ export function fromHex(value: string): Color {
 }
 
 export const triggerModeName: Record<TriggerEffect["mode"], string> = {
-  off: "Без эффекта",
-  feedback: "Сопротивление",
-  weapon: "Спуск оружия",
-  vibration: "Вибрация",
-  bow: "Тетива лука",
-  galloping: "Галоп",
-  machine: "Пулемёт",
-  slope: "Нарастающее сопротивление",
-  multi_feedback: "Сопротивление по зонам",
-  multi_vibration: "Вибрация по зонам",
-  raw: "Сырые байты",
+  off: "No effect",
+  feedback: "Resistance",
+  weapon: "Weapon trigger",
+  vibration: "Vibration",
+  bow: "Bow",
+  galloping: "Galloping",
+  machine: "Machine gun",
+  slope: "Rising resistance",
+  multi_feedback: "Resistance per zone",
+  multi_vibration: "Vibration per zone",
+  raw: "Raw bytes",
 };
 
 export function effectText(e: TriggerEffect): string {
@@ -86,18 +86,18 @@ export function effectText(e: TriggerEffect): string {
 }
 
 export function shortId(id: string): string {
-  return id.startsWith("xinput-") ? `слот ${Number(id.slice(7)) + 1}` : id.toUpperCase();
+  return id.startsWith("xinput-") ? `slot ${Number(id.slice(7)) + 1}` : id.toUpperCase();
 }
 
 export function hapticsText(h: HapticsState): string {
   switch (h.state) {
     case "off":
-      return "Выключена";
+      return "Off";
     case "active":
-      return `Работает: ${h.detail}`;
+      return `Running: ${h.detail}`;
     case "unavailable":
-      return `Недоступна: ${h.detail}`;
+      return `Unavailable: ${h.detail}`;
     case "failed":
-      return `Не запустилась: ${h.detail}`;
+      return `Did not start: ${h.detail}`;
   }
 }

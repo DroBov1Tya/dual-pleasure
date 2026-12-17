@@ -18,7 +18,7 @@ export async function renderLighting(el: HTMLElement, info: ControllerInfo): Pro
   const edit = (f: () => void) => store.edit(info.id, f);
   const isDualSense = info.kind === "dual_sense" || info.kind === "dual_sense_edge";
 
-  const colorInput = h("input", { type: "color", class: "color-input", value: hex(light.color), "aria-label": "Цвет" });
+  const colorInput = h("input", { type: "color", class: "color-input", value: hex(light.color), "aria-label": "Colour" });
   const swatches = h(
     "div",
     { class: "swatches" },
@@ -27,7 +27,7 @@ export async function renderLighting(el: HTMLElement, info: ControllerInfo): Pro
         type: "button",
         class: "swatch-button",
         style: { background: c },
-        "aria-label": `Цвет ${c}`,
+        "aria-label": `Colour ${c}`,
         onclick: () => {
           colorInput.value = c;
           edit(() => (light.color = fromHex(c)));
@@ -44,8 +44,8 @@ export async function renderLighting(el: HTMLElement, info: ControllerInfo): Pro
     if (e.kind === "breathing" || e.kind === "rainbow") {
       period.append(
         field(
-          "Скорость",
-          slider({ value: e.period_ms, min: 500, max: 10000, step: 100, format: (v) => `${(v / 1000).toFixed(1)} с на цикл`, onInput: (v) => edit(() => (e.period_ms = v)) }),
+          "Speed",
+          slider({ value: e.period_ms, min: 500, max: 10000, step: 100, format: (v) => `${(v / 1000).toFixed(1)} s per cycle`, onInput: (v) => edit(() => (e.period_ms = v)) }),
         ),
       );
     }
@@ -53,11 +53,11 @@ export async function renderLighting(el: HTMLElement, info: ControllerInfo): Pro
   const effect = select<EffectKind>(
     light.effect.kind,
     [
-      ["static", "Постоянный цвет"],
-      ["breathing", "Дыхание"],
-      ["rainbow", "Радуга"],
-      ["battery", "По заряду"],
-      ["off", "Выключена"],
+      ["static", "Steady"],
+      ["breathing", "Breathing"],
+      ["rainbow", "Rainbow"],
+      ["battery", "Battery level"],
+      ["off", "Off"],
     ],
     (kind) => {
       edit(() => {
@@ -70,16 +70,16 @@ export async function renderLighting(el: HTMLElement, info: ControllerInfo): Pro
 
   el.append(
     section(
-      "Световая панель",
+      "Light bar",
       h("div", { class: "color-row" }, colorInput, swatches),
-      field("Яркость", slider({ value: light.brightness, min: 0, max: 100, unit: "%", onInput: (v) => edit(() => (light.brightness = v)) })),
-      field("Режим", effect, "«По заряду» — от зелёного к красному, мигает при заряде ниже 15%."),
+      field("Brightness", slider({ value: light.brightness, min: 0, max: 100, unit: "%", onInput: (v) => edit(() => (light.brightness = v)) })),
+      field("Effect", effect, "Battery level goes from green to red and blinks below 15%."),
       period,
       toggleRow(
-        "Цвет задаёт игра",
+        "Let the game set the colour",
         light.follow_game,
         (v) => edit(() => (light.follow_game = v)),
-        "При эмуляции DualShock 4 игры могут менять цвет сами, как на консоли.",
+        "With DualShock 4 emulation, games can change the colour themselves, as on a console.",
       ),
     ),
   );
@@ -104,7 +104,7 @@ function playerLeds(id: string, mode: PlayerLeds, brightness: PlayerLedBrightnes
           type: "button",
           class: "led-toggle" + (on ? " is-on" : ""),
           "aria-pressed": String(on),
-          "aria-label": `Светодиод ${i + 1}`,
+          "aria-label": `Light ${i + 1}`,
           onclick: () => {
             if (light.player_leds.kind === "custom") {
               const next = light.player_leds.mask ^ (1 << i);
@@ -119,16 +119,16 @@ function playerLeds(id: string, mode: PlayerLeds, brightness: PlayerLedBrightnes
   drawCustom();
 
   return section(
-    "Индикаторы",
+    "Indicators",
     field(
-      "Индикаторы игрока",
+      "Player lights",
       select<LedKind>(
         mode.kind,
         [
-          ["player", "Номер игрока"],
-          ["battery", "Уровень заряда"],
-          ["custom", "Свой узор"],
-          ["off", "Выключены"],
+          ["player", "Player number"],
+          ["battery", "Battery level"],
+          ["custom", "Custom pattern"],
+          ["off", "Off"],
         ],
         (kind) => {
           edit(() => (light.player_leds = kind === "custom" ? { kind, mask: 0b00100 } : ({ kind } as PlayerLeds)));
@@ -138,26 +138,26 @@ function playerLeds(id: string, mode: PlayerLeds, brightness: PlayerLedBrightnes
     ),
     custom,
     field(
-      "Яркость индикаторов",
+      "Player light brightness",
       select<PlayerLedBrightness>(
         brightness,
         [
-          ["high", "Высокая"],
-          ["medium", "Средняя"],
-          ["low", "Низкая"],
+          ["high", "High"],
+          ["medium", "Medium"],
+          ["low", "Low"],
         ],
         (v) => edit(() => (light.player_led_brightness = v)),
       ),
     ),
     field(
-      "Индикатор микрофона",
+      "Mute light",
       select<MicLed>(
         mic,
         [
-          ["toggle", "Включается кнопкой mute"],
-          ["off", "Не горит"],
-          ["on", "Горит"],
-          ["pulse", "Мигает"],
+          ["toggle", "Toggled by the mute button"],
+          ["off", "Off"],
+          ["on", "On"],
+          ["pulse", "Blinking"],
         ],
         (v) => edit(() => (light.mic_led = v)),
       ),

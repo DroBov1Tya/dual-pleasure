@@ -114,7 +114,7 @@ pub fn start(source: Source, sink: Sink, cutoff_hz: f32, gain: f32) -> Result<Ru
         .map_err(|e| e.to_string())?;
     let target = ready_rx
         .recv_timeout(Duration::from_secs(5))
-        .map_err(|_| "звуковая система не ответила".to_string())??;
+        .map_err(|_| "the audio system did not answer".to_string())??;
     tracing::info!(%target, "haptics from sound started");
     Ok(Running { target, shared, stop: stop_tx, thread: Some(thread) })
 }

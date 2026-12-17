@@ -31,7 +31,7 @@ pub struct WiredPad {
 
 impl WiredPad {
     pub fn start(runtime: &Handle) -> Result<Self, String> {
-        let usbip = Arc::new(Usbip::detect().ok_or_else(|| format!("нужен драйвер usbip-win2: {DOWNLOAD}"))?);
+        let usbip = Arc::new(Usbip::detect().ok_or_else(|| format!("usbip-win2 is needed: {DOWNLOAD}"))?);
         let listener = std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).map_err(|e| e.to_string())?;
         listener.set_nonblocking(true).map_err(|e| e.to_string())?;
         let port = listener.local_addr().map_err(|e| e.to_string())?.port();

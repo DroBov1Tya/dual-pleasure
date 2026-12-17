@@ -24,23 +24,23 @@ export function renderController(el: HTMLElement, info: ControllerInfo): () => v
   const hapticsLevel = meter();
   const isDualSense = info.kind === "dual_sense" || info.kind === "dual_sense_edge";
 
-  const gyro = buildMotion("Гироскоп", 8000, (v) => String(v));
-  const accel = buildMotion("Акселерометр", 16384, (v) => `${(v / 8192).toFixed(2)}g`);
+  const gyro = buildMotion("Gyroscope", 8000, (v) => String(v));
+  const accel = buildMotion("Accelerometer", 16384, (v) => `${(v / 8192).toFixed(2)}g`);
 
   const drawStatus = () => {
     const c = store.current;
     if (!c) return;
     clear(status);
     append(status, [
-      fact("Состояние", h("span", { class: "state-on" }, h("span", { class: "dot dot-on", "aria-hidden": "true" }), "Подключён")),
-      fact("Связь", transportName[c.transport]),
-      fact("Заряд", batteryText(c.battery)),
-      h("div", null, h("dt", null, "Частота отчётов"), rate),
-      fact("Эмуляция", emulationText(c)),
-      fact("Слот игрока", c.player !== null ? String(c.player + 1) : "—"),
-      isPlayStation ? fact("Скрыт от игр", c.hidden ? "да" : "нет") : null,
-      isDualSense ? fact("Отдача из звука", hapticsText(c.haptics)) : null,
-      fact("Идентификатор", shortId(c.id)),
+      fact("Status", h("span", { class: "state-on" }, h("span", { class: "dot dot-on", "aria-hidden": "true" }), "Connected")),
+      fact("Connection", transportName[c.transport]),
+      fact("Battery", batteryText(c.battery)),
+      h("div", null, h("dt", null, "Report rate"), rate),
+      fact("Emulation", emulationText(c)),
+      fact("Player slot", c.player !== null ? String(c.player + 1) : "—"),
+      isPlayStation ? fact("Hidden from games", c.hidden ? "yes" : "no") : null,
+      isDualSense ? fact("Haptics from sound", hapticsText(c.haptics)) : null,
+      fact("ID", shortId(c.id)),
     ]);
   };
 
@@ -55,19 +55,19 @@ export function renderController(el: HTMLElement, info: ControllerInfo): () => v
       h(
         "div",
         { class: "side" },
-        h("section", { class: "section" }, h("h2", { class: "section-title" }, "Состояние"), status),
+        h("section", { class: "section" }, h("h2", { class: "section-title" }, "Status"), status),
         h(
           "section",
           { class: "section" },
-          h("h2", { class: "section-title" }, "Что получает контроллер"),
+          h("h2", { class: "section-title" }, "What the controller receives"),
           h(
             "div",
             { class: "meters" },
-            h("span", null, "Большой мотор"),
+            h("span", null, "Large motor"),
             rumbleLarge.el,
-            h("span", null, "Малый мотор"),
+            h("span", null, "Small motor"),
             rumbleSmall.el,
-            isDualSense ? h("span", null, "Отдача из звука") : null,
+            isDualSense ? h("span", null, "Haptics from sound") : null,
             isDualSense ? hapticsLevel.el : null,
           ),
           sent,
@@ -75,8 +75,8 @@ export function renderController(el: HTMLElement, info: ControllerInfo): () => v
         h(
           "section",
           { class: "section" },
-          h("h2", { class: "section-title" }, "Проверка вибрации"),
-          h("div", { class: "button-row" }, button("Левый мотор", test(255, 0)), button("Правый мотор", test(0, 255)), button("Оба", test(255, 255), "primary")),
+          h("h2", { class: "section-title" }, "Rumble test"),
+          h("div", { class: "button-row" }, button("Left motor", test(255, 0)), button("Right motor", test(0, 255)), button("Both", test(255, 255), "primary")),
         ),
       ),
       isPlayStation ? h("div", { class: "motion-row" }, gyro.el, accel.el) : null,
@@ -86,7 +86,7 @@ export function renderController(el: HTMLElement, info: ControllerInfo): () => v
 
   const onFrame = (t: Telemetry) => {
     pad.update(t);
-    rate.textContent = t.report_rate ? `${t.report_rate} Гц` : "—";
+    rate.textContent = t.report_rate ? `${t.report_rate} Hz` : "—";
     drawReadouts(readouts, t, isPlayStation);
     rumbleLarge.set(t.feedback.rumble.large);
     rumbleSmall.set(t.feedback.rumble.small);
@@ -132,11 +132,11 @@ function drawReadouts(el: HTMLElement, t: Telemetry, playstation: boolean): void
     .join("  ");
   clear(el);
   append(el, [
-    fact("Левый стик", `${i.left_stick.x}, ${i.left_stick.y}`),
-    fact("Правый стик", `${i.right_stick.x}, ${i.right_stick.y}`),
+    fact("Left stick", `${i.left_stick.x}, ${i.left_stick.y}`),
+    fact("Right stick", `${i.right_stick.x}, ${i.right_stick.y}`),
     fact(playstation ? "L2" : "LT", String(i.left_trigger)),
     fact(playstation ? "R2" : "RT", String(i.right_trigger)),
-    playstation ? fact("Касания", touch || "нет") : null,
+    playstation ? fact("Touches", touch || "no") : null,
   ]);
 }
 
@@ -145,14 +145,14 @@ function drawSent(el: HTMLElement, t: Telemetry, info: ControllerInfo): void {
   const swatch = h("span", { class: "swatch", style: { background: hex(f.light) } });
   clear(el);
   append(el, [
-    fact("Игра просит", `${f.game_rumble.large} / ${f.game_rumble.small}`),
-    info.kind !== "xbox" ? fact("Световая панель", h("span", { class: "swatch-row" }, swatch, hex(f.light))) : null,
+    fact("Game asks for", `${f.game_rumble.large} / ${f.game_rumble.small}`),
+    info.kind !== "xbox" ? fact("Light bar", h("span", { class: "swatch-row" }, swatch, hex(f.light))) : null,
   ]);
   if (info.kind === "dual_sense" || info.kind === "dual_sense_edge") {
     el.append(
-      fact("Левый триггер", effectText(f.left_trigger)),
-      fact("Правый триггер", effectText(f.right_trigger)),
-      fact("Индикатор микрофона", f.mic_led ? "горит" : "не горит"),
+      fact("Left trigger", effectText(f.left_trigger)),
+      fact("Right trigger", effectText(f.right_trigger)),
+      fact("Mute light", f.mic_led ? "on" : "off"),
     );
   }
 }

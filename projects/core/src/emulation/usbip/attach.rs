@@ -31,7 +31,7 @@ impl Usbip {
         let out = self.run(&["-t", &port, "attach", "-r", "127.0.0.1", "-b", busid, "--once", "--terse"])?;
         out.split_whitespace()
             .find_map(|w| w.parse::<u32>().ok())
-            .ok_or_else(|| format!("usbip не сообщил номер порта: {}", out.trim()))
+            .ok_or_else(|| format!("usbip did not report a port: {}", out.trim()))
     }
 
     pub fn detach(&self, port: u32) {
@@ -49,7 +49,7 @@ impl Usbip {
             const CREATE_NO_WINDOW: u32 = 0x0800_0000;
             command.creation_flags(CREATE_NO_WINDOW);
         }
-        let output = command.output().map_err(|e| format!("usbip не запустился: {e}"))?;
+        let output = command.output().map_err(|e| format!("usbip did not start: {e}"))?;
         let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
         if output.status.success() {
             Ok(stdout)

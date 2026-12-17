@@ -25,7 +25,7 @@ const LETTERS: [ButtonName, string, string, number, number][] = [
 ];
 
 export function drawXbox(): PadArt {
-  const svg = svgRoot("Контроллер Xbox с нажатыми кнопками");
+  const svg = svgRoot("Xbox controller showing the buttons held");
   const defs = new Defs();
   const buttons = new Map<ButtonName, SVGElement>();
   stickDefs(defs);

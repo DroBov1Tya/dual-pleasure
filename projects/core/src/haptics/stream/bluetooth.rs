@@ -38,7 +38,7 @@ pub fn run(
             (None, consumer, Some(tap))
         }
     };
-    let _ = ready.send(Ok(if tap.is_some() { "игра, по Bluetooth" } else { "Bluetooth" }.to_string()));
+    let _ = ready.send(Ok(if tap.is_some() { "the game, over Bluetooth" } else { "Bluetooth" }.to_string()));
     let period = Duration::from_nanos(PERIOD_NANOS);
     let mut next = Instant::now() + period;
     let mut counter: u8 = 0;

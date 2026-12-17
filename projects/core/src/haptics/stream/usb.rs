@@ -23,7 +23,7 @@ pub fn open(wanted: Option<&str>, cutoff_hz: f32, shared: &Arc<Shared>) -> Resul
     let out = target.default_output_config().map_err(|e| e.to_string())?;
     let channels = out.channels() as usize;
     if channels <= RIGHT_ACTUATOR {
-        return Err(format!("у «{target_name}» {channels} канала, а нужно 4: это не выход DualSense по USB"));
+        return Err(format!("\"{target_name}\" has {channels} channels, not 4: it is not a DualSense on USB"));
     }
     let rate = out.sample_rate();
     let capture = capture::open(rate, cutoff_hz, Some(&target_name), shared)?;
@@ -62,10 +62,10 @@ pub fn open(wanted: Option<&str>, cutoff_hz: f32, shared: &Arc<Shared>) -> Resul
                 write_from_f32(data, &staging);
                 render.record_peak(peak);
             },
-            move |err| fail.fail(format!("вывод на DualSense: {err}")),
+            move |err| fail.fail(format!("output to the DualSense: {err}")),
             None,
         )
-        .map_err(|e| format!("вывод на «{target_name}»: {e}"))?;
+        .map_err(|e| format!("output to \"{target_name}\": {e}"))?;
     playback.play().map_err(|e| e.to_string())?;
     Ok(((capture.stream, playback), target_name))
 }
@@ -77,8 +77,8 @@ fn find_target(host: &Host, wanted: Option<&str>) -> Result<Device, String> {
         None => devices.into_iter().find(|d| name(d).to_lowercase().contains("dualsense")),
     };
     found.ok_or_else(|| match wanted {
-        Some(w) => format!("нет аудиоустройства «{w}»"),
-        None => "не найден звук DualSense: подключите контроллер кабелем".to_string(),
+        Some(w) => format!("no audio device \"{w}\""),
+        None => "no DualSense audio found: connect the controller with a cable".to_string(),
     })
 }
 

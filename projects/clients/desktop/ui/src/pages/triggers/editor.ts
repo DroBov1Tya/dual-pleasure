@@ -11,7 +11,7 @@ const MODES = Object.keys(triggerModeName) as TriggerMode[];
 
 export function triggerEditor(title: string, initial: TriggerEffect, onChange: (e: TriggerEffect) => void): HTMLElement {
   let effect: TriggerEffect = structuredClone(initial);
-  const strip = h("div", { class: "zone-strip", "aria-label": "Сила по зонам хода триггера" });
+  const strip = h("div", { class: "zone-strip", "aria-label": "Force along the trigger's travel" });
   const params = h("div", { class: "params" });
   const modeSelect = select<TriggerMode>(
     effect.mode,
@@ -74,13 +74,13 @@ export function triggerEditor(title: string, initial: TriggerEffect, onChange: (
     ...PRESETS.map((p) => h("button", { type: "button", class: "chip", onclick: () => set(structuredClone(p.effect)) }, p.name)),
   );
 
-  return h("section", { class: "section trigger-editor" }, h("h2", { class: "section-title" }, title), presets, field("Эффект", modeSelect), strip, params);
+  return h("section", { class: "section trigger-editor" }, h("h2", { class: "section-title" }, title), presets, field("Effect", modeSelect), strip, params);
 }
 
 /** Ten small number inputs, for per-zone forces or raw bytes. */
 function arrayEditor(key: string, values: number[], changed: () => void): HTMLElement {
   const max = key === "bytes" ? 255 : 8;
-  const label = key === "bytes" ? "Байты эффекта" : key === "strengths" ? "Сила по зонам (0–8)" : "Амплитуда по зонам (0–8)";
+  const label = key === "bytes" ? "Effect bytes" : key === "strengths" ? "Resistance per zone (0–8)" : "Amplitude per zone (0–8)";
   const inputs = values.map((v, i) => {
     const input = h("input", { type: "number", class: "input input-tiny", min: 0, max, value: v, "aria-label": `${label}, ${i + 1}` });
     input.addEventListener("change", () => {

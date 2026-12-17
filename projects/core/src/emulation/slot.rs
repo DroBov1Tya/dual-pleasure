@@ -39,7 +39,11 @@ impl BusSlot {
                 Ok(bus)
             }
             Err(err) => {
-                tracing::warn!(%err, "ViGEmBus unavailable");
+                if err == BusError::Unsupported {
+                    tracing::debug!(%err, "ViGEmBus unavailable");
+                } else {
+                    tracing::warn!(%err, "ViGEmBus unavailable");
+                }
                 state.error = Some((err.clone(), Instant::now()));
                 Err(err)
             }

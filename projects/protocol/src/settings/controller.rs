@@ -20,7 +20,8 @@ pub struct ControllerSettings {
 impl Default for ControllerSettings {
     fn default() -> Self {
         Self {
-            emulation: EmulationTarget::Xbox360,
+            // Virtual pads exist only on Windows (ViGEmBus); elsewhere games read the pad.
+            emulation: if cfg!(windows) { EmulationTarget::Xbox360 } else { EmulationTarget::Off },
             hide_from_games: false,
             rumble: RumbleSettings::default(),
             triggers: TriggerSettings::default(),
