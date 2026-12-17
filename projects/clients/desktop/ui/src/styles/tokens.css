@@ -1,75 +1,101 @@
-/* Design tokens. Two themes, dark by default. Every text and control colour below was
-   checked against the surfaces it sits on: text 4.5:1 or more, controls 3:1 or more
-   (WCAG 2.1 AA). The controller showcase stays dark in both themes, like a product shot. */
+/* Design tokens. Two themes, dark by default. Every text and control colour below is checked
+   against the surfaces it sits on by scripts/contrast.mjs: text 4.5:1 or more, controls and
+   state indicators 3:1 or more (WCAG 2.1 AA). The controller showcase stays dark in both
+   themes, like a product shot. */
 
 :root,
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0a0a0d;
-  --surface: #151519;
-  --surface-raised: #1e1e24;
-  --surface-hover: #24242b;
-  --line: #2b2b33;
-  --control: #6b6b78;
-  --text: #f4f4f6;
-  --text-2: #a3a3ae;
-  --text-3: #8a8a96;
-  --accent: #3864f0;
-  --accent-hover: #4570f5;
-  --accent-text: #7da2ff;
-  --accent-soft: rgb(77 124 254 / 0.16);
+  /* Surfaces, back to front. */
+  --bg: #0a0b0d;
+  --surface: #15171b;
+  --surface-raised: #1f2228;
+  --surface-hover: #2a2e36;
+  /* Hairlines and the empty part of sliders and meters. */
+  --line: #272a31;
+  --track: #282b32;
+  /* Outlines and fills of controls at rest: 3:1 on every surface. */
+  --control: #7d8493;
+  --text: #f4f5f7;
+  --text-2: #adb2bd;
+  --text-3: #9298a5;
+  /* The selected tab and other inverted pills. */
+  --strong: #f4f5f7;
+  --on-strong: #0a0b0d;
+  --accent: #2f6bf6;
+  --accent-hover: #2a61e2;
+  --accent-text: #7ea6ff;
+  --accent-soft: rgb(47 107 246 / 0.16);
   --on-accent: #ffffff;
-  --positive: #3dd68c;
-  --positive-soft: rgb(61 214 140 / 0.14);
-  --warning: #f5b33d;
-  --warning-soft: rgb(245 179 61 / 0.14);
-  --negative: #ff6369;
-  --negative-soft: rgb(255 99 105 / 0.14);
-  --shadow-card: none;
+  --positive: #3ad08a;
+  --positive-soft: rgb(58 208 138 / 0.14);
+  --warning: #f3b13e;
+  --warning-soft: rgb(243 177 62 / 0.14);
+  --negative: #ff6b70;
+  --negative-soft: rgb(255 107 112 / 0.14);
+  --knob: #ffffff;
+  --knob-ring: transparent;
+  /* Pills, circles and selected rows that sit straight on the page. */
+  --chip: #1f2228;
+  --chip-hover: #2a2e36;
+  /* How much of the pad's light bar colour tints the top of the window. */
+  --glow-strength: 20%;
+  --shadow-card: inset 0 0 0 1px rgb(255 255 255 / 0.035);
+  --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.4);
   --shadow-pop: 0 12px 32px rgb(0 0 0 / 0.5);
-  --chart-grid: rgb(255 255 255 / 0.07);
-  --axis-x: #ff7b82;
-  --axis-y: #3dd68c;
-  --axis-z: #7da2ff;
+  --chart-grid: rgb(255 255 255 / 0.08);
+  --axis-x: #ff7d84;
+  --axis-y: #3ad08a;
+  --axis-z: #7ea6ff;
 }
 
 [data-theme="light"] {
   color-scheme: light;
-  --bg: #f2f3f6;
+  --bg: #f3f4f6;
   --surface: #ffffff;
-  --surface-raised: #f5f6f9;
-  --surface-hover: #eceef3;
-  --line: #e3e5eb;
-  --control: #8a8d9c;
-  --text: #0c0d12;
-  --text-2: #5a5d6b;
-  --text-3: #646777;
-  --accent: #2e5cff;
-  --accent-hover: #2450eb;
-  --accent-text: #2e5cff;
-  --accent-soft: rgb(46 92 255 / 0.1);
+  --surface-raised: #f1f2f5;
+  --surface-hover: #e6e8ed;
+  --line: #e7e9ee;
+  --track: #dcdfe6;
+  --control: #7b8190;
+  --text: #0d1016;
+  --text-2: #505663;
+  --text-3: #5f6573;
+  --strong: #0d1016;
+  --on-strong: #ffffff;
+  --accent: #1657f0;
+  --accent-hover: #0f49d6;
+  --accent-text: #1450e0;
+  --accent-soft: rgb(22 87 240 / 0.09);
   --on-accent: #ffffff;
-  --positive: #0a7a45;
-  --positive-soft: rgb(10 122 69 / 0.1);
-  --warning: #975600;
-  --warning-soft: rgb(151 86 0 / 0.1);
-  --negative: #c41e3a;
-  --negative-soft: rgb(196 30 58 / 0.08);
-  --shadow-card: 0 1px 2px rgb(16 24 40 / 0.04), 0 1px 3px rgb(16 24 40 / 0.06);
-  --shadow-pop: 0 16px 40px rgb(16 24 40 / 0.16);
-  --chart-grid: rgb(12 13 18 / 0.08);
-  --axis-x: #d7263d;
-  --axis-y: #0a8a4e;
-  --axis-z: #2e5cff;
+  --positive: #066c43;
+  --positive-soft: rgb(6 108 67 / 0.1);
+  --warning: #8a4f00;
+  --warning-soft: rgb(176 104 0 / 0.12);
+  --negative: #c21f33;
+  --negative-soft: rgb(194 31 51 / 0.08);
+  --knob: #ffffff;
+  --knob-ring: #7b8190;
+  --chip: #ffffff;
+  --chip-hover: #e6e8ed;
+  --glow-strength: 13%;
+  --shadow-card: 0 0 0 1px rgb(13 16 22 / 0.04), 0 1px 2px rgb(13 16 22 / 0.04), 0 4px 16px -8px rgb(13 16 22 / 0.08);
+  --shadow-raised: 0 1px 2px rgb(13 16 22 / 0.12), 0 0 0 1px rgb(13 16 22 / 0.04);
+  --shadow-pop: 0 16px 40px rgb(13 16 22 / 0.16);
+  --chart-grid: rgb(13 16 22 / 0.1);
+  --axis-x: #cc2238;
+  --axis-y: #066c43;
+  --axis-z: #1450e0;
 }
 
 :root {
   /* The showcase, the same in both themes. */
-  --stage: #101015;
-  --stage-raised: #1a1a21;
+  --stage: #0e0f13;
+  --stage-raised: #1b1d23;
   --stage-line: rgb(255 255 255 / 0.08);
-  --stage-text: #f4f4f6;
-  --stage-text-2: #9d9da9;
+  --stage-text: #f4f5f7;
+  --stage-text-2: #a3a8b4;
+  --stage-control: #7d8493;
   /* Held buttons glow in the pad's own light bar colour, set live. */
   --pad-glow: #4d7cfe;
 
@@ -78,16 +104,29 @@
   --text-sm: 0.8125rem;
   --text-md: 0.9375rem;
   --text-lg: 1.0625rem;
-  --text-xl: 1.5rem;
-  --text-2xl: 2rem;
-  --text-display: 3rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+  --text-display: 4rem;
 
   --radius-sm: 10px;
   --radius-md: 14px;
-  --radius-lg: 22px;
+  --radius-lg: 24px;
   --radius-pill: 999px;
   --ease: cubic-bezier(0.22, 0.8, 0.24, 1);
+  --ease-spring: cubic-bezier(0.3, 1.3, 0.5, 1);
   --fast: 140ms;
+  --medium: 240ms;
+}
+
+/* Registered as a colour so the tint and the glows fade from one light bar colour to the next. */
+@property --pad-glow {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #4d7cfe;
+}
+
+:root {
+  transition: --pad-glow 500ms linear;
 }
 
 * {
@@ -103,9 +142,16 @@ body {
   font-family: var(--font);
   font-size: var(--text-md);
   line-height: 1.45;
-  font-feature-settings: "cv11", "ss01";
+  font-feature-settings: "cv11", "ss01", "ss03";
+  font-optical-sizing: auto;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
   font-variant-numeric: tabular-nums;
+}
+
+body {
+  overflow: hidden;
 }
 
 h1,
@@ -113,7 +159,12 @@ h2,
 h3 {
   margin: 0;
   line-height: 1.15;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.018em;
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
 }
 
 button,
@@ -121,6 +172,7 @@ input,
 select {
   font: inherit;
   color: inherit;
+  letter-spacing: inherit;
 }
 
 button {
@@ -133,7 +185,7 @@ button {
 }
 
 ::selection {
-  background: var(--accent-soft);
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
 }
 
 [hidden] {
@@ -143,6 +195,12 @@ button {
 .icon {
   flex: none;
   display: block;
+}
+
+/* Thin, quiet scrollbars. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--track) transparent;
 }
 
 @media (prefers-reduced-motion: reduce) {

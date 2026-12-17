@@ -38,7 +38,7 @@ async function fill(el: HTMLElement): Promise<void> {
           { value: "light", title: "Light", text: "Bright surfaces with dark text." },
           { value: "system", title: "Match the system", text: "Follows the light or dark setting of your OS." },
         ],
-        (v) => setTheme(v),
+        (v, origin) => setTheme(v, origin),
       ),
     ),
     section(

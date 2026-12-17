@@ -1,14 +1,40 @@
-/* Cards */
+/* Pages: cards in a column, each arriving a moment after the one before. */
 .page {
   display: grid;
   gap: 16px;
 }
 
+.page > *,
+.two-columns > *,
+.controller-main > *,
+.side > * {
+  animation: rise 380ms var(--ease) both;
+}
+
+.page > :nth-child(2),
+.two-columns > :nth-child(2),
+.controller-main > :nth-child(2),
+.side > :nth-child(1) {
+  animation-delay: 50ms;
+}
+
+.page > :nth-child(3),
+.side > :nth-child(2) {
+  animation-delay: 100ms;
+}
+
+.page > :nth-child(n + 4),
+.side > :nth-child(n + 3) {
+  animation-delay: 150ms;
+}
+
+/* Cards. A card is a container, so its fields can sit in rows when it is wide. */
 .section {
+  container-type: inline-size;
   display: grid;
-  gap: 18px;
+  gap: 22px;
   align-content: start;
-  padding: 22px 24px 24px;
+  padding: 24px 24px 26px;
   border-radius: var(--radius-lg);
   background: var(--surface);
   box-shadow: var(--shadow-card);
@@ -17,6 +43,7 @@
 .section-title {
   font-size: var(--text-lg);
   font-weight: 650;
+  letter-spacing: -0.018em;
 }
 
 /* Rows of facts, label left and value right, as in a statement. */
@@ -29,8 +56,8 @@
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  gap: 16px;
-  padding: 11px 0;
+  gap: 24px;
+  padding: 12px 0;
   border-bottom: 1px solid var(--line);
 }
 
@@ -58,60 +85,145 @@
 /* Fields */
 .field {
   display: grid;
-  gap: 8px;
-  max-width: 560px;
+  gap: 10px;
 }
 
 .field-label {
   font-weight: 550;
+  letter-spacing: -0.005em;
 }
 
 .field-hint {
   font-size: var(--text-sm);
+  line-height: 1.5;
   color: var(--text-2);
-  max-width: 64ch;
+  max-width: 62ch;
+  overflow-wrap: anywhere;
+}
+
+/* A control beside its label, the hint beneath both. */
+.field-inline {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 248px);
+  grid-template-areas:
+    "label control"
+    "hint hint";
+  align-items: center;
+  column-gap: 20px;
+  row-gap: 8px;
+}
+
+.field-inline > .field-label {
+  grid-area: label;
+}
+
+.field-inline > .select,
+.field-inline > .input {
+  grid-area: control;
+  justify-self: end;
+}
+
+.field-inline > .select {
+  width: 100%;
+}
+
+.field-inline > .field-hint {
+  grid-area: hint;
+}
+
+/* A slider: label and value on one line, the track beneath. */
+.field-slider {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "label value"
+    "track track"
+    "hint hint";
+  align-items: baseline;
+  column-gap: 16px;
+  row-gap: 6px;
+}
+
+.field-slider > .field-label {
+  grid-area: label;
+}
+
+.field-slider > .field-hint {
+  grid-area: hint;
+  margin-top: 2px;
 }
 
 .slider {
-  display: grid;
-  grid-template-columns: 1fr 8.5ch;
-  align-items: center;
-  gap: 14px;
+  display: contents;
+}
+
+.slider input {
+  grid-area: track;
+  width: 100%;
 }
 
 .slider-value {
+  grid-area: value;
   text-align: right;
   font-weight: 600;
-  font-size: var(--text-sm);
   color: var(--text);
+}
+
+/* In a wide card a slider sits beside its label, like any other control. */
+@container (min-width: 620px) {
+  .field-inline {
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
+
+  .field-slider {
+    grid-template-columns: minmax(0, 1fr) 320px 9ch;
+    grid-template-areas:
+      "label track value"
+      "hint track value";
+    align-items: center;
+    row-gap: 4px;
+  }
+
+  .field-slider > .field-hint {
+    margin-top: 0;
+  }
+
+  .field-slider,
+  .field-inline,
+  .toggle-row {
+    min-height: 44px;
+  }
 }
 
 input[type="range"] {
   --fill: 50%;
   appearance: none;
   height: 6px;
-  margin: 8px 0;
+  margin: 10px 0;
   border-radius: var(--radius-pill);
-  background: linear-gradient(to right, var(--accent) var(--fill), var(--surface-hover) var(--fill));
+  background: linear-gradient(to right, var(--accent) var(--fill), var(--track) var(--fill));
   cursor: pointer;
-}
-
-[data-theme="light"] input[type="range"] {
-  background: linear-gradient(to right, var(--accent) var(--fill), var(--line) var(--fill));
 }
 
 input[type="range"]::-webkit-slider-thumb {
   appearance: none;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
-  background: #ffffff;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35), 0 0 0 0.5px rgb(0 0 0 / 0.12);
-  transition: transform var(--fast) var(--ease);
+  background: var(--knob);
+  box-shadow: 0 0 0 1px var(--knob-ring), 0 1px 4px rgb(0 0 0 / 0.3), 0 0 0 0 var(--accent-soft);
+  transition: transform var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+}
+
+input[type="range"]:hover::-webkit-slider-thumb {
+  box-shadow: 0 0 0 1px var(--knob-ring), 0 1px 4px rgb(0 0 0 / 0.3), 0 0 0 7px var(--accent-soft);
 }
 
 input[type="range"]:active::-webkit-slider-thumb {
-  transform: scale(1.1);
+  transform: scale(1.08);
+  box-shadow: 0 0 0 1px var(--knob-ring), 0 1px 4px rgb(0 0 0 / 0.3), 0 0 0 10px var(--accent-soft);
+}
+
+input[type="range"]:focus-visible {
+  outline-offset: 8px;
 }
 
 /* Switches */
@@ -119,8 +231,7 @@ input[type="range"]:active::-webkit-slider-thumb {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 24px;
-  max-width: 680px;
+  gap: 28px;
   cursor: pointer;
 }
 
@@ -128,20 +239,16 @@ input[type="range"]:active::-webkit-slider-thumb {
   cursor: default;
 }
 
-.toggle-row.is-disabled .toggle-text {
-  opacity: 0.6;
-}
-
 .toggle-text {
   display: grid;
-  gap: 3px;
+  gap: 4px;
 }
 
 .switch {
   position: relative;
   flex: none;
-  width: 46px;
-  height: 28px;
+  width: 50px;
+  height: 30px;
 }
 
 .switch input {
@@ -156,35 +263,50 @@ input[type="range"]:active::-webkit-slider-thumb {
   position: absolute;
   inset: 0;
   border-radius: var(--radius-pill);
-  background: transparent;
-  box-shadow: inset 0 0 0 1.5px var(--control);
-  transition: background var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+  background: var(--control);
+  transition: background var(--medium) var(--ease);
 }
 
 .switch-track::after {
   content: "";
   position: absolute;
-  top: 4px;
-  left: 4px;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: var(--control);
-  transition: transform 180ms var(--ease), background var(--fast) var(--ease);
+  top: 3px;
+  left: 3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 12px;
+  background: var(--knob);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+  transition: transform var(--medium) var(--ease-spring), width var(--fast) var(--ease);
 }
 
 .switch input:checked + .switch-track {
   background: var(--accent);
-  box-shadow: none;
 }
 
 .switch input:checked + .switch-track::after {
-  background: #ffffff;
-  transform: translateX(18px);
+  transform: translateX(20px);
 }
 
+/* The knob stretches a little while pressed. */
+.toggle-row:not(.is-disabled):active .switch-track::after {
+  width: 28px;
+}
+
+.toggle-row:not(.is-disabled):active .switch input:checked + .switch-track::after {
+  transform: translateX(16px);
+}
+
+/* Unavailable: an empty outline, no knob to grab. */
 .switch input:disabled + .switch-track {
-  opacity: 0.45;
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--control);
+}
+
+.switch input:disabled + .switch-track::after {
+  background: var(--control);
+  box-shadow: none;
+  transform: scale(0.75);
 }
 
 .switch input:focus-visible + .switch-track {
@@ -197,25 +319,33 @@ input[type="range"]:active::-webkit-slider-thumb {
 .input {
   height: 44px;
   padding: 0 14px;
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: var(--radius-md);
-  background: var(--surface-raised);
-  max-width: 360px;
-  transition: border-color var(--fast) var(--ease);
+  background-color: var(--surface-raised);
+  box-shadow: inset 0 0 0 1px var(--control);
+  font-weight: 500;
+  transition: background-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
 }
 
 .select {
   appearance: none;
   padding-right: 40px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%238a8a96' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%237d8493' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 15px center;
+  text-overflow: ellipsis;
   cursor: pointer;
 }
 
 .select:hover,
 .input:hover {
-  border-color: var(--control);
+  background-color: var(--surface-hover);
+}
+
+.select:focus-visible,
+.input:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--accent-text);
 }
 
 .select option {
@@ -223,11 +353,29 @@ input[type="range"]:active::-webkit-slider-thumb {
   color: var(--text);
 }
 
+.input {
+  width: 120px;
+}
+
 .input-tiny {
-  width: 3.6em;
-  height: 38px;
-  padding: 0 6px;
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  padding: 0 2px;
+  border-radius: var(--radius-sm);
   text-align: center;
+  font-weight: 600;
+}
+
+/* Number fields are typed into; the stepper arrows only crowd them. */
+.input[type="number"] {
+  appearance: textfield;
+}
+
+.input[type="number"]::-webkit-inner-spin-button,
+.input[type="number"]::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
 }
 
 /* Buttons */
@@ -237,12 +385,13 @@ input[type="range"]:active::-webkit-slider-thumb {
   justify-content: center;
   gap: 8px;
   height: 44px;
-  padding: 0 20px;
+  padding: 0 22px;
   border-radius: var(--radius-pill);
   border: 0;
   background: var(--surface-raised);
   color: var(--text);
   font-weight: 600;
+  letter-spacing: -0.005em;
   cursor: pointer;
   transition: background var(--fast) var(--ease), transform var(--fast) var(--ease);
 }
@@ -261,13 +410,23 @@ input[type="range"]:active::-webkit-slider-thumb {
 }
 
 .button:active {
-  transform: scale(0.97);
+  transform: scale(0.96);
 }
 
 .button-row {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.button-row-even {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+.button-row-even .button {
+  padding: 0 10px;
 }
 
 /* Choices: cards with a check. */
@@ -282,16 +441,20 @@ input[type="range"]:active::-webkit-slider-thumb {
   display: grid;
   gap: 6px;
   align-content: start;
-  padding: 16px 16px 16px;
-  border-radius: var(--radius-md);
+  padding: 18px 18px 20px;
+  border-radius: 18px;
   background: var(--surface-raised);
-  box-shadow: inset 0 0 0 1px transparent;
+  box-shadow: inset 0 0 0 2px transparent;
   cursor: pointer;
-  transition: background var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+  transition: background var(--fast) var(--ease), box-shadow var(--fast) var(--ease), transform var(--fast) var(--ease);
 }
 
 .choice:hover {
   background: var(--surface-hover);
+}
+
+.choice:active {
+  transform: scale(0.985);
 }
 
 .choice input {
@@ -301,8 +464,8 @@ input[type="range"]:active::-webkit-slider-thumb {
 
 .choice-check {
   position: absolute;
-  top: 14px;
-  right: 14px;
+  top: 16px;
+  right: 16px;
   display: grid;
   place-items: center;
   width: 22px;
@@ -310,17 +473,28 @@ input[type="range"]:active::-webkit-slider-thumb {
   border-radius: 50%;
   box-shadow: inset 0 0 0 1.5px var(--control);
   color: transparent;
+  transition: background var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+}
+
+.choice-check .icon {
+  stroke-width: 2.6;
+  transform: scale(0.4);
+  transition: transform var(--medium) var(--ease-spring);
 }
 
 .choice:has(input:checked) {
-  box-shadow: inset 0 0 0 1.5px var(--accent);
-  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 2px var(--accent);
+  background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--surface);
 }
 
 .choice:has(input:checked) .choice-check {
   background: var(--accent);
   box-shadow: none;
   color: var(--on-accent);
+}
+
+.choice:has(input:checked) .choice-check .icon {
+  transform: none;
 }
 
 .choice:has(input:focus-visible) {
@@ -330,42 +504,72 @@ input[type="range"]:active::-webkit-slider-thumb {
 
 .choice-title {
   font-weight: 650;
+  letter-spacing: -0.01em;
   padding-right: 30px;
 }
 
 .choice-text {
   font-size: var(--text-sm);
+  line-height: 1.5;
   color: var(--text-2);
 }
 
 /* Notes */
 .note {
   display: flex;
-  gap: 12px;
+  gap: 14px;
   align-items: flex-start;
   margin: 0;
-  padding: 14px 16px;
-  border-radius: var(--radius-md);
+  padding: 14px 18px 14px 14px;
+  border-radius: 18px;
   background: var(--surface-raised);
   color: var(--text-2);
   font-size: var(--text-sm);
-  max-width: 88ch;
+  line-height: 1.5;
 }
 
-.note .icon {
-  margin-top: 1px;
+.note > span:last-child {
+  align-self: center;
+  max-width: 96ch;
+  overflow-wrap: anywhere;
+}
+
+/* A note between cards, not inside one, is a card itself. */
+.page > .note {
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.note-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--accent-soft);
   color: var(--accent-text);
 }
 
-.note-warn {
+.note-warn,
+.page > .note-warn {
   background: var(--warning-soft);
+  box-shadow: none;
   color: var(--text);
 }
 
-.note-warn .icon {
+.note-warn .note-icon {
+  background: var(--warning-soft);
   color: var(--warning);
 }
 
 .mono-path {
   font-size: var(--text-sm);
+}
+
+/* A card that is one line: its title, then its buttons opposite. */
+.section-row {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  padding-block: 20px;
 }

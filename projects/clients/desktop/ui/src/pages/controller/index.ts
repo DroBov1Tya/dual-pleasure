@@ -17,7 +17,7 @@ export function renderController(el: HTMLElement, info: ControllerInfo): () => v
 
   const status = h("dl", { class: "facts" });
   const rate = h("dd", null, "—");
-  const readouts = h("dl", { class: "readouts" });
+  const readouts = h("dl", { class: "readouts" + (isPlayStation ? " readouts-touch" : "") });
   const sent = h("dl", { class: "facts" });
   const rumbleLarge = meter();
   const rumbleSmall = meter();
@@ -51,7 +51,18 @@ export function renderController(el: HTMLElement, info: ControllerInfo): () => v
     h(
       "div",
       { class: "controller-page" },
-      h("div", { class: "stage" }, pad.svg, readouts),
+      h(
+        "div",
+        { class: "controller-main" },
+        h("div", { class: "stage" }, h("div", { class: "stage-pad" }, pad.svg), readouts),
+        isPlayStation ? h("div", { class: "motion-row" }, gyro.el, accel.el) : null,
+        h(
+          "section",
+          { class: "section section-row" },
+          h("h2", { class: "section-title" }, "Rumble test"),
+          h("div", { class: "button-row" }, button("Left motor", test(255, 0)), button("Right motor", test(0, 255)), button("Both", test(255, 255), "primary")),
+        ),
+      ),
       h(
         "div",
         { class: "side" },
@@ -63,23 +74,16 @@ export function renderController(el: HTMLElement, info: ControllerInfo): () => v
           h(
             "div",
             { class: "meters" },
-            h("span", null, "Large motor"),
+            h("span", { class: "meter-label" }, "Large motor"),
             rumbleLarge.el,
-            h("span", null, "Small motor"),
+            h("span", { class: "meter-label" }, "Small motor"),
             rumbleSmall.el,
-            isDualSense ? h("span", null, "Haptics from sound") : null,
+            isDualSense ? h("span", { class: "meter-label" }, "Haptics from sound") : null,
             isDualSense ? hapticsLevel.el : null,
           ),
           sent,
         ),
-        h(
-          "section",
-          { class: "section" },
-          h("h2", { class: "section-title" }, "Rumble test"),
-          h("div", { class: "button-row" }, button("Left motor", test(255, 0)), button("Right motor", test(0, 255)), button("Both", test(255, 255), "primary")),
-        ),
       ),
-      isPlayStation ? h("div", { class: "motion-row" }, gyro.el, accel.el) : null,
     ),
   );
   drawStatus();
