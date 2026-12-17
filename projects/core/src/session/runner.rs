@@ -7,13 +7,17 @@ use std::time::{Duration, Instant};
 use dp_protocol::controller::{ControllerInfo, EmulationState, HapticsState, Telemetry};
 use dp_protocol::feedback::Rumble;
 use dp_protocol::input::Buttons;
-use dp_protocol::settings::{ControllerSettings, EmulationTarget};
+use dp_protocol::settings::ControllerSettings;
+use tokio::runtime::Handle;
 use tokio::sync::watch;
 
 use super::command::{RemotePatch, SessionCommand};
 use super::feedback::{self, RemoteState};
+use super::emulation::Emulation;
+use crate::device::dualsense::wired::usb_input_from_bluetooth;
 use crate::device::{Command, Frame, Opened};
-use crate::emulation::{BusSlot, VirtualPad};
+use crate::emulation::BusSlot;
+use crate::emulation::usbip::ToPad;
 use crate::haptics::Haptics;
 
 /// How long a read waits for a report before the loop looks at its commands.
@@ -23,7 +27,6 @@ const MIN_WRITE_GAP: Duration = Duration::from_millis(4);
 /// Output is re-sent this often even unchanged, in case another program took the pad over.
 const REFRESH: Duration = Duration::from_secs(2);
 const TELEMETRY_GAP: Duration = Duration::from_millis(16);
-const EMULATION_RETRY: Duration = Duration::from_secs(5);
 /// A pad that sends nothing this long is gone: Windows keeps a switched-off Bluetooth pad
 /// listed, and reading it just times out.
 const SILENCE: Duration = Duration::from_secs(3);
@@ -56,53 +59,15 @@ struct TimedRumble {
     until: Instant,
 }
 
-struct Emulation {
-    pad: Option<VirtualPad>,
-    state: EmulationState,
-    failed_at: Option<Instant>,
-}
-
-impl Emulation {
-    /// Plugs, swaps or unplugs the mirror to match `wanted`.
-    fn reconcile(&mut self, wanted: EmulationTarget, bus: &BusSlot) {
-        if self.pad.as_ref().map(VirtualPad::kind) == Some(wanted) {
-            return;
-        }
-        if wanted == EmulationTarget::Off {
-            self.pad = None;
-            self.state = EmulationState::Off;
-            return;
-        }
-        if self.pad.is_none()
-            && let Some(at) = self.failed_at
-            && at.elapsed() < EMULATION_RETRY
-            && matches!(self.state, EmulationState::Failed(_))
-        {
-            return;
-        }
-        self.pad = None;
-        match bus.get().and_then(|bus| VirtualPad::plug(&bus, wanted)) {
-            Ok(pad) => {
-                self.pad = Some(pad);
-                self.state = EmulationState::Active(wanted);
-                self.failed_at = None;
-            }
-            Err(err) => {
-                tracing::warn!(%err, ?wanted, "could not mirror the controller");
-                self.state = EmulationState::Failed(err.to_string());
-                self.failed_at = Some(Instant::now());
-            }
-        }
-    }
-}
-
-pub fn run(mut opened: Opened, mut ch: Channels, bus: Arc<BusSlot>) {
+pub fn run(mut opened: Opened, mut ch: Channels, bus: Arc<BusSlot>, runtime: Handle) {
     let id = opened.id.clone();
     tracing::info!(%id, kind = ?opened.kind, transport = ?opened.transport, "controller connected");
     let started = Instant::now();
     let mut settings = ch.settings.borrow_and_update().clone();
-    let mut emulation = Emulation { pad: None, state: EmulationState::Off, failed_at: None };
+    let mut emulation = Emulation::new(opened.kind, opened.transport, runtime);
     emulation.reconcile(settings.emulation, &bus);
+    // Once a game writes to the virtual wired pad, the pad's output is the game's.
+    let mut game_owns_output = false;
     let haptics_unavailable = Haptics::unavailable(opened.kind);
     let mut haptics = Haptics::new(opened.transport);
 
@@ -128,6 +93,11 @@ pub fn run(mut opened: Opened, mut ch: Channels, bus: Arc<BusSlot>) {
             Ok(0) => {}
             Ok(n) => {
                 last_report = Instant::now();
+                if let Some(wired) = emulation.wired()
+                    && let Some(usb) = usb_input_from_bluetooth(&buf[..n])
+                {
+                    wired.send_input(&usb);
+                }
                 if let Some(next) = opened.driver.parse(&buf[..n]) {
                     let pressed_now = next.input.buttons.contains(Buttons::MUTE);
                     let pressed_before = frame.input.buttons.contains(Buttons::MUTE);
@@ -136,7 +106,7 @@ pub fn run(mut opened: Opened, mut ch: Channels, bus: Arc<BusSlot>) {
                     }
                     frame = next;
                     reports += 1;
-                    if let Some(pad) = &mut emulation.pad {
+                    if let Some(pad) = emulation.pad_mut() {
                         match pad.submit(&frame.input, &settings, frame.battery) {
                             Ok(()) => emulation_error_logged = false,
                             Err(err) if !emulation_error_logged => {
@@ -188,7 +158,41 @@ pub fn run(mut opened: Opened, mut ch: Channels, bus: Arc<BusSlot>) {
             remote_at = None;
         }
         emulation.reconcile(settings.emulation, &bus);
-        haptics.reconcile(&settings.haptics, haptics_unavailable);
+        let game_haptics = emulation.wired().map(|w| w.tap());
+        haptics.reconcile(&settings.haptics, haptics_unavailable, game_haptics.as_ref());
+
+        // What games asked of the virtual wired pad.
+        let mut lost = false;
+        if let Some(wired) = emulation.wired() {
+            for request in wired.requests() {
+                match request {
+                    ToPad::Output(report) => {
+                        if let Some(bt) = opened.driver.forward_wired_output(&report) {
+                            game_owns_output = true;
+                            if let Err(err) = opened.device.write(&bt) {
+                                tracing::info!(%id, %err, "controller stopped taking output");
+                                lost = true;
+                                break;
+                            }
+                        }
+                    }
+                    ToPad::Feature(request) => {
+                        let mut buf = vec![0u8; request.len.max(2)];
+                        buf[0] = request.id;
+                        let answer = opened.device.get_feature_report(&mut buf).ok().map(|n| {
+                            buf.truncate(n);
+                            buf
+                        });
+                        let _ = request.reply.send(answer);
+                    }
+                }
+            }
+        } else {
+            game_owns_output = false;
+        }
+        if lost {
+            break;
+        }
 
         // Feedback.
         let now = Instant::now();
@@ -197,8 +201,8 @@ pub fn run(mut opened: Opened, mut ch: Channels, bus: Arc<BusSlot>) {
             .flatten()
             .filter(|t| t.until > now)
             .fold(Rumble::OFF, |acc, t| acc.max(t.rumble));
-        let player = emulation.pad.as_mut().and_then(VirtualPad::player);
-        let game = emulation.pad.as_ref().map(VirtualPad::feedback).unwrap_or_default();
+        let player = emulation.pad_mut().and_then(|p| p.player());
+        let game = emulation.pad().map(|p| p.feedback()).unwrap_or_default();
         let (command, state) = feedback::compose(&feedback::Inputs {
             settings: &settings,
             game,
@@ -227,7 +231,7 @@ pub fn run(mut opened: Opened, mut ch: Channels, bus: Arc<BusSlot>) {
 
         let changed = last_command.as_ref() != Some(&command);
         let since = last_write.elapsed();
-        if (changed && since >= MIN_WRITE_GAP) || since >= REFRESH {
+        if !game_owns_output && ((changed && since >= MIN_WRITE_GAP) || since >= REFRESH) {
             let report = opened.driver.encode(&command);
             if let Err(err) = opened.device.write(&report) {
                 tracing::info!(%id, %err, "controller stopped taking output");
@@ -255,12 +259,12 @@ pub fn run(mut opened: Opened, mut ch: Channels, bus: Arc<BusSlot>) {
             let next_battery = frame.battery;
             let next_haptics = haptics.state();
             let changed = info.battery != next_battery
-                || info.emulation != emulation.state
+                || info.emulation != emulation.state()
                 || info.player != player
                 || info.haptics != next_haptics;
             info.haptics = next_haptics;
             info.battery = next_battery;
-            info.emulation = emulation.state.clone();
+            info.emulation = emulation.state();
             info.player = player;
             changed
         });

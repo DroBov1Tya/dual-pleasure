@@ -8,6 +8,8 @@ pub struct SystemStatus {
     pub vigem: DriverState,
     /// HidHide hides physical pads from games.
     pub hidhide: DriverState,
+    /// usbip-win2 attaches the virtual wired DualSense.
+    pub usbip: DriverState,
     /// The UDP port the remote API listens on, when it does.
     pub remote_api_port: Option<u16>,
     pub settings_path: String,

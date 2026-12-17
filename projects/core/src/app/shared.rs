@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use dp_protocol::controller::{ControllerId, ControllerInfo};
-use dp_protocol::settings::AppSettings;
+use dp_protocol::settings::{AppSettings, ControllerSettings, EmulationTarget};
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
 
@@ -16,6 +16,8 @@ use crate::session::{SessionCommand, SessionHandle};
 use crate::settings::Store;
 
 pub struct Shared {
+    /// The runtime the engine's tasks (and virtual pads' servers) run on.
+    pub runtime: tokio::runtime::Handle,
     pub settings: Store,
     /// In connection order; the remote API addresses them by index.
     pub sessions: Mutex<Vec<SessionHandle>>,
@@ -30,8 +32,9 @@ pub struct Shared {
 }
 
 impl Shared {
-    pub fn new(settings: Store) -> Self {
+    pub fn new(settings: Store, runtime: tokio::runtime::Handle) -> Self {
         Self {
+            runtime,
             settings,
             sessions: Mutex::new(Vec::new()),
             bus: Arc::new(BusSlot::default()),
@@ -108,4 +111,10 @@ impl Shared {
         // Give the controller threads a moment to unplug their mirrors.
         std::thread::sleep(std::time::Duration::from_millis(100));
     }
+}
+
+/// Whether a controller should be hidden from games: when asked, and always when a virtual
+/// wired DualSense stands in for it, or games would see the pad twice.
+pub fn wants_hidden(settings: &ControllerSettings) -> bool {
+    settings.hide_from_games || settings.emulation == EmulationTarget::DualSense
 }

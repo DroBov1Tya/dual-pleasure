@@ -5,6 +5,7 @@ mod bus;
 mod mapping;
 mod pad;
 mod slot;
+pub mod usbip;
 
 pub use bus::{Bus, BusError};
 pub use pad::{GameFeedback, VirtualPad};

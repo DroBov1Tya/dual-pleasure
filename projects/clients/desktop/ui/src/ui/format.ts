@@ -19,6 +19,7 @@ export const targetName: Record<EmulationTarget, string> = {
   off: "Выключена",
   xbox360: "Xbox 360",
   dual_shock4: "DualShock 4",
+  dual_sense: "Проводной DualSense",
 };
 
 export function batteryText(b: Battery | null): string {
@@ -35,6 +36,8 @@ export function emulationText(info: ControllerInfo): string {
       return "Не нужна: игры видят геймпад сами";
     case "off":
       return "Выключена";
+    case "starting":
+      return `${targetName[e.detail]}, подключается…`;
     case "active":
       return `${targetName[e.detail]}, работает`;
     case "failed":

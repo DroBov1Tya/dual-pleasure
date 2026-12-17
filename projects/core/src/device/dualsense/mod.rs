@@ -4,6 +4,7 @@ pub mod haptics;
 mod input;
 mod output;
 mod trigger;
+pub mod wired;
 
 use dp_protocol::controller::Transport;
 use hidapi::HidDevice;

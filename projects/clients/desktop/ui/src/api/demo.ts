@@ -84,6 +84,7 @@ export const demo = {
   systemStatus: async (): Promise<SystemStatus> => ({
     vigem: { state: "ready" },
     hidhide: { state: "missing" },
+    usbip: { state: "ready" },
     remote_api_port: app.remote_api.enabled ? app.remote_api.port : null,
     settings_path: "C:\\Users\\you\\AppData\\Roaming\\DualPleasure\\settings.json",
   }),

@@ -4,7 +4,7 @@
 //! themselves; for every other game we send the low end of what Windows plays, so
 //! explosions and engines are felt in the hands.
 
-mod dsp;
+pub mod dsp;
 mod stream;
 
 use std::sync::mpsc;
@@ -14,7 +14,9 @@ use dp_protocol::controller::{ControllerKind, HapticsState, Transport};
 use dp_protocol::settings::HapticsSettings;
 
 pub use stream::output_devices;
-use stream::Sink;
+use stream::{Sink, Source};
+
+use crate::emulation::usbip::HapticsTap;
 
 const RETRY: Duration = Duration::from_secs(5);
 /// Bluetooth reports waiting for the controller's thread; more are dropped.
@@ -27,7 +29,7 @@ pub struct Haptics {
     /// Bluetooth reports to write, when the stream goes over Bluetooth.
     reports: Option<mpsc::Receiver<Vec<u8>>>,
     /// What a running stream was started with; a change restarts it.
-    started_with: Option<(Option<String>, u16)>,
+    started_with: Option<(Option<String>, u16, bool)>,
     state: HapticsState,
     retry_at: Option<Instant>,
 }
@@ -45,8 +47,11 @@ impl Haptics {
         }
     }
 
-    pub fn reconcile(&mut self, settings: &HapticsSettings, unavailable: Option<&str>) {
-        if !settings.enabled {
+    /// `game` is the virtual wired pad's haptics, when one is running: then the game's own
+    /// haptics are played, whatever the sound-to-haptics setting says.
+    pub fn reconcile(&mut self, settings: &HapticsSettings, unavailable: Option<&str>, game: Option<&HapticsTap>) {
+        let from_game = game.is_some() && self.transport == Transport::Bluetooth;
+        if !settings.enabled && !from_game {
             self.stop(HapticsState::Off);
             return;
         }
@@ -57,7 +62,7 @@ impl Haptics {
         let gain = settings.gain.min(400) as f32 / 100.0;
         // Over Bluetooth the audio output plays no part.
         let device = if self.transport == Transport::Usb { settings.device.clone() } else { None };
-        let key = (device.clone(), settings.cutoff_hz);
+        let key = (device.clone(), settings.cutoff_hz, from_game);
         if let Some(running) = &self.running {
             if let Some(why) = running.shared.failure() {
                 self.stop(HapticsState::Failed(why));
@@ -82,7 +87,11 @@ impl Haptics {
             }
             _ => (Sink::Usb(device), None),
         };
-        match stream::start(sink, cutoff, gain) {
+        let source = match game.filter(|_| from_game) {
+            Some(tap) => Source::Game(tap.clone()),
+            None => Source::Loopback,
+        };
+        match stream::start(source, sink, cutoff, gain) {
             Ok(running) => {
                 self.state = HapticsState::Active(running.target.clone());
                 self.running = Some(running);

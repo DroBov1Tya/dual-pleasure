@@ -36,7 +36,7 @@ impl VirtualPad {
         let target_kind = match kind {
             EmulationTarget::Xbox360 => TargetKind::Xbox360,
             EmulationTarget::DualShock4 => TargetKind::DualShock4,
-            EmulationTarget::Off => return Err(BusError::Unsupported),
+            EmulationTarget::Off | EmulationTarget::DualSense => return Err(BusError::Unsupported),
         };
         let (tx, feedback) = watch::channel(GameFeedback::default());
         let target = Target::plug(bus, target_kind, move |n| {
@@ -46,10 +46,6 @@ impl VirtualPad {
             });
         })?;
         Ok(Self { target, kind, feedback, started: Instant::now(), frame: 0, player: None, player_checked: None })
-    }
-
-    pub fn kind(&self) -> EmulationTarget {
-        self.kind
     }
 
     pub fn submit(

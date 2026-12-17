@@ -16,6 +16,8 @@ const RIGHT_TRIGGER: u8 = 0x04;
 const LEFT_TRIGGER: u8 = 0x08;
 // valid_flag1
 const MIC_LED: u8 = 0x01;
+const POWER_SAVE: u8 = 0x02;
+const ATTENUATION: u8 = 0x40;
 const LIGHTBAR: u8 = 0x04;
 const PLAYER_LEDS: u8 = 0x10;
 // valid_flag2
@@ -43,13 +45,27 @@ impl Output {
     pub fn encode(&mut self, cmd: &Command) -> Vec<u8> {
         let mut common = [0u8; 47];
         self.fill_common(&mut common, cmd);
+        self.wrap(&common)
+    }
+
+    /// A report carrying a common part a game wrote, for this pad's link. Over Bluetooth the
+    /// haptics controls are set so sound reaches the actuators, as on a cable.
+    pub fn wrap_game(&mut self, common: &[u8; 47]) -> Vec<u8> {
+        let mut common = *common;
+        if self.transport == Transport::Bluetooth {
+            free_actuators(&mut common);
+        }
+        self.wrap(&common)
+    }
+
+    fn wrap(&mut self, common: &[u8; 47]) -> Vec<u8> {
         match self.transport {
             Transport::Bluetooth => {
                 let mut report = vec![0u8; BT_LEN];
                 report[0] = BT_OUTPUT;
                 report[1] = self.sequence << 4;
                 report[2] = 0x10;
-                report[3..50].copy_from_slice(&common);
+                report[3..50].copy_from_slice(common);
                 self.sequence = (self.sequence + 1) & 0x0F;
                 link::seal_bluetooth_output(&mut report);
                 report
@@ -57,7 +73,7 @@ impl Output {
             _ => {
                 let mut report = vec![0u8; USB_LEN];
                 report[0] = USB_OUTPUT;
-                report[1..48].copy_from_slice(&common);
+                report[1..48].copy_from_slice(common);
                 report
             }
         }
@@ -79,6 +95,8 @@ impl Output {
             }
             c[2] = cmd.rumble.small;
             c[3] = cmd.rumble.large;
+        } else if self.transport == Transport::Bluetooth {
+            free_actuators(c);
         }
 
         c[1] = MIC_LED | LIGHTBAR | PLAYER_LEDS;
@@ -107,6 +125,14 @@ impl Output {
         c[45] = cmd.light.g;
         c[46] = cmd.light.b;
     }
+}
+
+/// Lets sound drive the actuators over Bluetooth: power saving off for haptics and no
+/// attenuation, as DualSense tools that play haptics over Bluetooth do.
+fn free_actuators(c: &mut [u8; 47]) {
+    c[1] |= POWER_SAVE | ATTENUATION;
+    c[9] = 0;
+    c[36] = 0;
 }
 
 #[cfg(test)]

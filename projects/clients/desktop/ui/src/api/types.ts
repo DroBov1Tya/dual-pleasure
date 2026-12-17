@@ -3,7 +3,7 @@
 export type ControllerKind = "dual_sense" | "dual_sense_edge" | "dual_shock4" | "xbox";
 export type Transport = "usb" | "bluetooth" | "x_input";
 export type ChargeState = "discharging" | "charging" | "full";
-export type EmulationTarget = "off" | "xbox360" | "dual_shock4";
+export type EmulationTarget = "off" | "xbox360" | "dual_shock4" | "dual_sense";
 
 export interface Battery {
   percent: number;
@@ -13,6 +13,7 @@ export interface Battery {
 export type EmulationState =
   | { state: "native" }
   | { state: "off" }
+  | { state: "starting"; detail: EmulationTarget }
   | { state: "active"; detail: EmulationTarget }
   | { state: "failed"; detail: string };
 
@@ -158,6 +159,7 @@ export type DriverState =
 export interface SystemStatus {
   vigem: DriverState;
   hidhide: DriverState;
+  usbip: DriverState;
   remote_api_port: number | null;
   settings_path: string;
 }

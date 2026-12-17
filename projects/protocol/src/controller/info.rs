@@ -41,6 +41,8 @@ pub enum EmulationState {
     Native,
     /// Turned off in the controller's settings: games talk to the pad directly.
     Off,
+    /// Being set up (the virtual wired DualSense takes a moment to attach).
+    Starting(EmulationTarget),
     Active(EmulationTarget),
     /// Wanted but impossible, with the reason (usually: ViGEmBus is not installed).
     Failed(String),

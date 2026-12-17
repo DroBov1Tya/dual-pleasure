@@ -43,6 +43,9 @@ pub enum EmulationTarget {
     /// For games and Steam Input that know PlayStation pads: gyro and touchpad pass through,
     /// and the game may set the light bar.
     DualShock4,
+    /// A DualSense on Bluetooth shown to games as one on a cable (USB/IP, usbip-win2), so
+    /// games made for it drive its haptics and adaptive triggers wirelessly.
+    DualSense,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

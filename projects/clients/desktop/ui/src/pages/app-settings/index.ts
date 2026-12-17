@@ -49,6 +49,7 @@ async function fill(el: HTMLElement): Promise<void> {
         { class: "facts" },
         h("div", null, h("dt", null, "ViGEmBus"), h("dd", null, driverText(status.vigem))),
         h("div", null, h("dt", null, "HidHide"), h("dd", null, driverText(status.hidhide))),
+        h("div", null, h("dt", null, "usbip-win2"), h("dd", null, driverText(status.usbip))),
         h("div", null, h("dt", null, "Файл настроек"), h("dd", { class: "mono-path" }, status.settings_path)),
       ),
       status.vigem.state === "missing" ? note(`Без ViGEmBus эмуляция Xbox 360 и DualShock 4 не работает. Установите его: ${VIGEM_URL}`, "warn") : null,

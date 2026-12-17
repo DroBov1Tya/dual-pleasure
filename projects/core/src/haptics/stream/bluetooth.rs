@@ -5,9 +5,10 @@ use std::sync::Arc;
 use std::sync::mpsc::{self, TryRecvError, TrySendError};
 use std::time::{Duration, Instant};
 
-use ringbuf::traits::{Consumer, Observer};
+use ringbuf::HeapRb;
+use ringbuf::traits::{Consumer, Observer, Split};
 
-use super::{Shared, capture};
+use super::{Shared, Source, capture};
 use crate::device::dualsense::haptics::{PERIOD_NANOS, SAMPLE_RATE, SAMPLES, report};
 
 /// Reports' worth of haptics kept at most; older sound is dropped.
@@ -15,21 +16,29 @@ const MAX_QUEUED_REPORTS: usize = 4;
 const KEPT_REPORTS: usize = 2;
 
 pub fn run(
+    source: Source,
     cutoff_hz: f32,
     shared: &Arc<Shared>,
     reports: mpsc::SyncSender<Vec<u8>>,
     ready: mpsc::Sender<Result<String, String>>,
     stop: mpsc::Receiver<()>,
 ) {
-    let capture = match capture::open(SAMPLE_RATE, cutoff_hz, None, shared) {
-        Ok(c) => c,
-        Err(why) => {
-            let _ = ready.send(Err(why));
-            return;
+    // Either sound captured from Windows, or the game's haptics from the virtual pad.
+    let (capture, mut haptics, tap) = match source {
+        Source::Loopback => match capture::open(SAMPLE_RATE, cutoff_hz, None, shared) {
+            Ok(c) => (Some(c.stream), c.haptics, None),
+            Err(why) => {
+                let _ = ready.send(Err(why));
+                return;
+            }
+        },
+        Source::Game(tap) => {
+            let (producer, consumer) = HeapRb::<f32>::new(SAMPLE_RATE as usize).split();
+            *tap.lock().expect("haptics tap") = Some(producer);
+            (None, consumer, Some(tap))
         }
     };
-    let _ = ready.send(Ok("Bluetooth".to_string()));
-    let mut haptics = capture.haptics;
+    let _ = ready.send(Ok(if tap.is_some() { "игра, по Bluetooth" } else { "Bluetooth" }.to_string()));
     let period = Duration::from_nanos(PERIOD_NANOS);
     let mut next = Instant::now() + period;
     let mut counter: u8 = 0;
@@ -71,5 +80,8 @@ pub fn run(
             next = now + period;
         }
     }
-    drop(capture.stream);
+    if let Some(tap) = tap {
+        *tap.lock().expect("haptics tap") = None;
+    }
+    drop(capture);
 }

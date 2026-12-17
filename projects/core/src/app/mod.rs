@@ -19,6 +19,7 @@ use crate::session::SessionCommand;
 use crate::settings::Store;
 
 pub(crate) use shared::Shared;
+use shared::wants_hidden;
 
 /// The running engine. Cheap to clone; every clone is the same engine.
 #[derive(Clone)]
@@ -30,7 +31,7 @@ impl Engine {
     /// Starts finding and driving controllers. Call from inside a Tokio runtime.
     pub fn start() -> Result<Self> {
         let store = Store::load(Store::default_path());
-        let shared = Arc::new(Shared::new(store));
+        let shared = Arc::new(Shared::new(store, tokio::runtime::Handle::current()));
         tracing::info!(settings = %shared.settings.path().display(), "engine starting");
 
         if shared.hidhide.is_available() {
@@ -79,7 +80,7 @@ impl Engine {
             })
         };
         if let Some(path) = path {
-            self.shared.apply_hiding(id.clone(), path, settings.hide_from_games).await;
+            self.shared.apply_hiding(id.clone(), path, wants_hidden(&settings)).await;
         }
         self.shared.settings.set_controller(id, settings).await
     }
@@ -115,6 +116,7 @@ impl Engine {
         SystemStatus {
             vigem: self.shared.bus.status(),
             hidhide: self.shared.hidhide.status(),
+            usbip: crate::emulation::usbip::driver_state(),
             remote_api_port: *self.shared.remote_port.lock().expect("remote port"),
             settings_path: self.shared.settings.path().display().to_string(),
         }

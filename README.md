@@ -10,6 +10,16 @@ rumble, adaptive triggers, the light bar, player LEDs and the mic LED. Rust and 
 - **Mirrors a pad as a virtual Xbox 360 or DualShock 4** through ViGEmBus. A game's rumble
   reaches the DualSense or DS4. In DS4 mode the gyro and touchpad pass through, and the game
   can set the light bar colour.
+- **Virtual wired DualSense** (DualSense on Bluetooth). The app serves a wired DualSense
+  over USB/IP and attaches it to Windows with usbip-win2:
+  - games made for the DualSense see a pad on a cable;
+  - what they send it reaches the real pad over Bluetooth: adaptive triggers and lights as
+    report 0x31, and the haptic audio from speaker channels 3–4 (48 kHz, brought down to
+    3 kHz) as report 0x32;
+  - the real pad is hidden from games with HidHide automatically.
+
+  It emulates the real pad's descriptors: 4-channel audio, microphone (silence) and HID.
+  Feature report reads go to the real pad.
 - **DualSense rumble** uses the classic two-motor emulation. The improved emulation turns on
   automatically on firmware 2.24 and later, and is always on for the Edge.
 - **Haptics from sound (DualSense, USB and Bluetooth)**: what Windows plays is captured
@@ -45,7 +55,10 @@ rumble, adaptive triggers, the light bar, player LEDs and the mic LED. Rust and 
 ## What you need on Windows
 
 - [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases) for emulation.
-- [HidHide](https://github.com/nefarius/HidHide/releases), optional. Hiding a pad needs the
+- [usbip-win2](https://github.com/vadimgrn/usbip-win2/releases) for the virtual wired
+  DualSense.
+- [HidHide](https://github.com/nefarius/HidHide/releases), optional (required for the
+  virtual wired DualSense). Hiding a pad needs the
   app to run as administrator.
 - WebView2. It ships with Windows 10 and 11.
 - For haptics from sound: the Windows default output set to speakers or headphones, not the
@@ -80,7 +93,8 @@ projects/
   protocol/        shared vocabulary: controller, input, feedback, settings, system
   core/            the engine
     device/        HID devices: catalog, link (BT CRC), dualsense/, dualshock4/, xinput/
-    emulation/     virtual pads: bus/ (our own ViGEmBus client), mapping/, pad, slot
+    emulation/     virtual pads: bus/ (our own ViGEmBus client), mapping/, pad, slot,
+                   usbip/ (USB/IP server, virtual wired DualSense, usbip-win2 attach)
     session/       one controller's thread: runner, command, feedback/ (light, leds, triggers)
     haptics/       haptics from sound: stream (loopback to DualSense), dsp/ (filter, resample)
     remote/        mod API: our packet format and DSX compatibility

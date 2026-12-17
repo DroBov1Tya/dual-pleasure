@@ -14,6 +14,14 @@ use std::time::Duration;
 use cpal::Device;
 use cpal::traits::{DeviceTrait, HostTrait};
 
+/// Where the haptics come from.
+pub enum Source {
+    /// What Windows plays, captured.
+    Loopback,
+    /// The game's own haptics, from the virtual wired DualSense.
+    Game(crate::emulation::usbip::HapticsTap),
+}
+
 /// Where the haptics go.
 pub enum Sink {
     /// The pad's USB audio output, by name (`None`: the first DualSense).
@@ -78,7 +86,7 @@ impl Drop for Running {
 }
 
 /// Starts the stream; waits until it plays or fails.
-pub fn start(sink: Sink, cutoff_hz: f32, gain: f32) -> Result<Running, String> {
+pub fn start(source: Source, sink: Sink, cutoff_hz: f32, gain: f32) -> Result<Running, String> {
     let shared = Arc::new(Shared {
         gain: AtomicU32::new(gain.to_bits()),
         level: AtomicU32::new(0f32.to_bits()),
@@ -101,7 +109,7 @@ pub fn start(sink: Sink, cutoff_hz: f32, gain: f32) -> Result<Running, String> {
                     let _ = ready_tx.send(Err(why));
                 }
             },
-            Sink::Bluetooth(reports) => bluetooth::run(cutoff_hz, &thread_shared, reports, ready_tx, stop_rx),
+            Sink::Bluetooth(reports) => bluetooth::run(source, cutoff_hz, &thread_shared, reports, ready_tx, stop_rx),
         })
         .map_err(|e| e.to_string())?;
     let target = ready_rx

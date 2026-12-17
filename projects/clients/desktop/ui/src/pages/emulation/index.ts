@@ -4,11 +4,18 @@
 import { engine } from "../../api/engine";
 import { store } from "../../app/state";
 import type { ControllerInfo, EmulationTarget, TouchpadClick } from "../../api/types";
+import { driverText } from "../../ui/format";
 import { choices, field, note, section, select, slider, toggleRow } from "../../ui/fields";
 
 export async function renderEmulation(el: HTMLElement, info: ControllerInfo): Promise<void> {
   const [settings, status] = await Promise.all([store.loadSettings(info.id), engine.systemStatus()]);
   const edit = (f: () => void) => store.edit(info.id, f);
+  const isDualSense = info.kind === "dual_sense" || info.kind === "dual_sense_edge";
+  const wiredNote = note(
+    `Нужны драйверы usbip-win2 (${driverText(status.usbip)}) и HidHide (${driverText(status.hidhide)}); настоящий контроллер скрывается от игр автоматически, поэтому запустите приложение от имени администратора. Контроллер должен быть подключён по Bluetooth. usbip-win2: https://github.com/vadimgrn/usbip-win2/releases`,
+    status.usbip.state === "ready" && status.hidhide.state === "ready" ? "info" : "warn",
+  );
+  wiredNote.hidden = settings.emulation !== "dual_sense";
 
   if (status.vigem.state !== "ready") {
     el.append(
@@ -29,10 +36,23 @@ export async function renderEmulation(el: HTMLElement, info: ControllerInfo): Pr
         [
           { value: "xbox360", title: "Xbox 360", text: "Работает почти во всех играх для ПК. Вибрация из игры передаётся на контроллер." },
           { value: "dual_shock4", title: "DualShock 4", text: "Для игр и Steam с поддержкой PlayStation: гироскоп, тачпад и цвет подсветки от игры." },
-          { value: "off", title: "Без эмуляции", text: "Для игр с родной поддержкой DualSense: тактильная отдача и триггеры от самой игры." },
+          ...(isDualSense
+            ? [
+                {
+                  value: "dual_sense" as const,
+                  title: "Проводной DualSense",
+                  text: "Для игр с поддержкой DualSense по Bluetooth: игра видит контроллер на кабеле, тактильная отдача и адаптивные триггеры работают без провода.",
+                },
+              ]
+            : []),
+          { value: "off", title: "Без эмуляции", text: "Для игр с родной поддержкой DualSense по кабелю: отдача и триггеры от самой игры." },
         ],
-        (v) => edit(() => (settings.emulation = v)),
+        (v) => {
+          edit(() => (settings.emulation = v));
+          wiredNote.hidden = v !== "dual_sense";
+        },
       ),
+      wiredNote,
       toggleRow(
         "Скрыть настоящий контроллер от игр",
         settings.hide_from_games,
