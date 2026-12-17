@@ -10,8 +10,7 @@ use dp_protocol::controller::Battery;
 use dp_protocol::feedback::Rumble;
 use dp_protocol::input::InputState;
 
-#[cfg(windows)]
-use mapping::from_gamepad;
+pub(crate) use mapping::from_gamepad;
 
 /// XInput has four slots.
 pub const SLOTS: u32 = 4;

@@ -26,7 +26,6 @@ hidapi = { version = "2.6", default-features = false }
 crc32fast = "1.5"
 cpal = "0.18"
 ringbuf = "0.6"
-dirs = "6"
 windows-sys = { version = "0.60", features = ["Win32_UI_Input_XboxController"] }
 tauri = { version = "2.13", features = ["tray-icon"] }
 tauri-build = { version = "2.8", features = [] }

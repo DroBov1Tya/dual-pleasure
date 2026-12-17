@@ -71,6 +71,7 @@ impl Haptics {
             }
             if self.started_with.as_ref() == Some(&key) {
                 running.shared.set_gain(gain);
+                running.shared.set_focus(settings.impact_focus);
                 return;
             }
             self.running = None;
@@ -91,7 +92,7 @@ impl Haptics {
             Some(tap) => Source::Game(tap.clone()),
             None => Source::Loopback,
         };
-        match stream::start(source, sink, cutoff, gain) {
+        match stream::start(source, sink, cutoff, gain, settings.impact_focus) {
             Ok(running) => {
                 self.state = HapticsState::Active(running.target.clone());
                 self.running = Some(running);
@@ -107,7 +108,7 @@ impl Haptics {
         }
     }
 
-    fn stop(&mut self, state: HapticsState) {
+    pub(crate) fn stop(&mut self, state: HapticsState) {
         self.running = None;
         self.reports = None;
         self.started_with = None;
@@ -128,6 +129,12 @@ impl Haptics {
     }
 
     /// 0..=255, for the window's meter.
+    pub fn bass_peaks(&self) -> Option<[u8; 2]> {
+        let (_, _, from_game) = self.started_with.as_ref()?;
+        if *from_game { return None; }
+        Some(self.running.as_ref()?.shared.take_peaks())
+    }
+
     pub fn level(&self) -> u8 {
         self.running.as_ref().map(|r| (r.shared.level() * 255.0) as u8).unwrap_or(0)
     }

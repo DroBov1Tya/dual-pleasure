@@ -1,6 +1,7 @@
 // The lights: the light bar's colour, brightness and motion; and on a DualSense, the player
 // LEDs and the mute button's LED.
 
+import { buildPad } from "../controller/pad";
 import { store } from "../../app/state";
 import type { ControllerInfo, LightEffect, MicLed, PlayerLedBrightness, PlayerLeds } from "../../api/types";
 import { clear, h } from "../../ui/dom";
@@ -12,7 +13,7 @@ const PRESETS = ["#4a6cff", "#00c2ff", "#2ee59d", "#ffd23f", "#ff8a3d", "#ff3b5c
 type EffectKind = LightEffect["kind"];
 type LedKind = PlayerLeds["kind"];
 
-export async function renderLighting(el: HTMLElement, info: ControllerInfo): Promise<void> {
+export async function renderLighting(el: HTMLElement, info: ControllerInfo): Promise<() => void> {
   const settings = await store.loadSettings(info.id);
   const light = settings.light;
   const edit = (f: () => void) => store.edit(info.id, f);
@@ -77,8 +78,13 @@ export async function renderLighting(el: HTMLElement, info: ControllerInfo): Pro
   );
   drawPeriod();
 
-  const columns = h("div", { class: isDualSense ? "two-columns" : "one-column" });
-  el.append(columns);
+  const columns = h("div", { class: "column" });
+  const preview = buildPad(info.kind);
+  const color = h("code", null, hex(light.color));
+  const stage = h("div", { class: "stage lighting-preview" },
+    h("div", { class: "stage-pad" }, preview.el),
+    h("div", { class: "light-output" }, "Live light bar", color));
+  el.append(h("div", { class: "two-columns" }, stage, columns));
   columns.append(
     section(
       "Light bar",
@@ -96,6 +102,11 @@ export async function renderLighting(el: HTMLElement, info: ControllerInfo): Pro
   );
 
   if (isDualSense) columns.append(playerLeds(info.id, light.player_leds, light.player_led_brightness, light.mic_led));
+  return store.onTelemetry(({ feedback }) => {
+    preview.updateLights(feedback);
+    color.textContent = hex(feedback.light).toUpperCase();
+    color.style.borderColor = hex(feedback.light);
+  });
 }
 
 function playerLeds(id: string, mode: PlayerLeds, brightness: PlayerLedBrightness, mic: MicLed): HTMLElement {

@@ -21,6 +21,7 @@ export const targetName: Record<EmulationTarget, string> = {
   xbox360: "Xbox 360",
   dual_shock4: "DualShock 4",
   dual_sense: "Wired DualSense",
+  native_usb: "Native USB",
 };
 
 export function batteryText(b: Battery | null): string {
@@ -34,7 +35,7 @@ export function emulationText(info: ControllerInfo): string {
   const e = info.emulation;
   switch (e.state) {
     case "native":
-      return "Not needed: games see this pad directly";
+      return info.kind === "xbox" ? "Native Xbox" : "Native USB";
     case "off":
       return "Off";
     case "starting":

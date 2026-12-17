@@ -16,7 +16,6 @@ tracing.workspace = true
 crc32fast.workspace = true
 cpal.workspace = true
 ringbuf.workspace = true
-dirs.workspace = true
 
 # HID: Windows through its own API, Linux through hidraw, macOS through IOKit.
 [target.'cfg(windows)'.dependencies]

@@ -19,7 +19,8 @@ fn main() -> Result<()> {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| shell::window::show(app)))
         .setup(|app| {
-            let engine = tauri::async_runtime::block_on(async { Engine::start() })?;
+            let config = app.path().config_dir()?;
+            let engine = tauri::async_runtime::block_on(async { Engine::start(config) })?;
             app.manage(engine.clone());
             shell::bridge::forward_controllers(app.handle().clone(), engine.clone());
             shell::tray::install(app)?;
@@ -33,6 +34,7 @@ fn main() -> Result<()> {
         .invoke_handler(tauri::generate_handler![
             commands::controllers::list_controllers,
             commands::controllers::telemetry,
+            commands::controllers::trigger_zones,
             commands::controllers::test_rumble,
             commands::settings::controller_settings,
             commands::settings::set_controller_settings,

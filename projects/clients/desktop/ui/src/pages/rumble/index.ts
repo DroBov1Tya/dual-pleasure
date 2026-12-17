@@ -7,6 +7,8 @@ import { h } from "../../ui/dom";
 import { button, field, note, section, select, slider, toggleRow } from "../../ui/fields";
 import { hapticsText } from "../../ui/format";
 
+import { impactMonitor } from "./impact";
+
 const AUTO = "";
 
 export async function renderRumble(el: HTMLElement, info: ControllerInfo): Promise<void | (() => void)> {
@@ -59,6 +61,7 @@ export async function renderRumble(el: HTMLElement, info: ControllerInfo): Promi
   let stop: (() => void) | undefined;
   if (isDualSense) {
     const outputs = await engine.audioOutputs().catch(() => [] as string[]);
+    if (!el.isConnected) return;
     const built = hapticsSection(info.id, outputs);
     second.append(built.el);
     stop = built.stop;
@@ -92,18 +95,23 @@ function hapticsSection(id: string, outputs: string[]): { el: HTMLElement; stop:
     (v) => edit(() => (hp.device = v === AUTO ? null : v)),
   );
 
+  const monitor = impactMonitor();
   const el = section(
     "Haptics from sound",
-    note(
-      "Game sound becomes haptics in your hands: the low end, such as explosions, engines and impacts, goes to the DualSense actuators, as in PS5 games. Works on a cable and over Bluetooth. Windows sound must play on speakers or headphones, not on the controller.",
-    ),
     toggleRow(
       "Turn on haptics from sound",
       hp.enabled,
       (v) => edit(() => (hp.enabled = v)),
-      "Turn this off for DualSense games: they drive the haptics themselves. In Wired DualSense mode the haptics come from the game, not from sound.",
+      "Use bass from Windows speakers or headphones. Wired DualSense emulation uses the game's own haptics instead.",
     ),
     status,
+    toggleRow(
+      "Impact Focus",
+      hp.impact_focus,
+      (v) => edit(() => (hp.impact_focus = v)),
+      "Soften sustained bass so sudden hits stand out. Switch it on and off while playing to compare.",
+    ),
+    monitor.el,
     field("Controller audio output", device, "Only used on a cable. Over Bluetooth the haptics go to the controller directly."),
     field("Strength", slider({ value: hp.gain, min: 0, max: 400, step: 10, unit: "%", onInput: (v) => edit(() => (hp.gain = v)) })),
     field(
@@ -112,5 +120,5 @@ function hapticsSection(id: string, outputs: string[]): { el: HTMLElement; stop:
       "Sound above this is left out. Lower keeps only deep thuds; higher adds footsteps and gunshots.",
     ),
   );
-  return { el, stop };
+  return { el, stop: () => { stop(); monitor.stop(); } };
 }

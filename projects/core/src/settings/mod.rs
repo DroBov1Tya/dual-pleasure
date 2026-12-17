@@ -13,10 +13,6 @@ pub struct Store {
 }
 
 impl Store {
-    pub fn default_path() -> PathBuf {
-        dirs::config_dir().unwrap_or_else(std::env::temp_dir).join("DualPleasure").join("settings.json")
-    }
-
     /// Reads the file; a missing or broken one gives defaults (a broken one is kept aside).
     pub fn load(path: PathBuf) -> Self {
         let data = match std::fs::read_to_string(&path) {

@@ -39,6 +39,8 @@ impl Default for ControllerSettings {
 pub enum EmulationTarget {
     /// No mirror: games that support the pad natively talk to it directly.
     Off,
+    /// Physical USB DualSense. Leave audio and all output reports to the game.
+    NativeUsb,
     /// The widest support: every XInput game.
     Xbox360,
     /// For games and Steam Input that know PlayStation pads: gyro and touchpad pass through,
@@ -123,12 +125,14 @@ pub struct HapticsSettings {
     pub gain: u16,
     /// Sound above this is left out, 40..=400 Hz.
     pub cutoff_hz: u16,
+    /// Suppress sustained bass in loopback audio while retaining impacts.
+    pub impact_focus: bool,
     /// The pad's audio output by name; `None` picks the first DualSense.
     pub device: Option<String>,
 }
 
 impl Default for HapticsSettings {
     fn default() -> Self {
-        Self { enabled: false, gain: 100, cutoff_hz: 160, device: None }
+        Self { enabled: false, gain: 100, cutoff_hz: 160, impact_focus: false, device: None }
     }
 }

@@ -9,4 +9,4 @@ mod telemetry;
 pub use id::ControllerId;
 pub use info::{Battery, ChargeState, ControllerDetails, ControllerInfo, EmulationState, HapticsState};
 pub use kind::{ControllerKind, Transport};
-pub use telemetry::Telemetry;
+pub use telemetry::{Telemetry, XboxTrace};

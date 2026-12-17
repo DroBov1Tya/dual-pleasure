@@ -12,3 +12,4 @@ mod session;
 mod settings;
 
 pub use app::Engine;
+pub use device::dualsense::trigger_zones;

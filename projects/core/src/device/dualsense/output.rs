@@ -27,6 +27,18 @@ const IMPROVED_VIBRATION: u8 = 0x04;
 /// Fades out the blue light the pad shows until a host takes over the light bar.
 const LIGHTBAR_SETUP_LIGHT_OUT: u8 = 0x02;
 
+/// Stop our previous effects once when handing the pad to a USB game.
+/// Select audio haptics without changing the speaker route, volume or microphone.
+pub fn release_usb() -> [u8; USB_LEN] {
+    let mut report = [0; USB_LEN];
+    report[0] = USB_OUTPUT;
+    report[1] = HAPTICS_SELECT | RIGHT_TRIGGER | LEFT_TRIGGER;
+    let off = trigger::encode(&dp_protocol::feedback::TriggerEffect::Off);
+    report[11..22].copy_from_slice(&off);
+    report[22..33].copy_from_slice(&off);
+    report
+}
+
 /// Builds output reports for one DualSense.
 pub struct Output {
     transport: Transport,
@@ -149,6 +161,14 @@ mod tests {
             right_trigger: TriggerEffect::Weapon { start: 2, end: 5, strength: 8 },
             ..Command::default()
         }
+    }
+
+    #[test]
+    fn usb_release_leaves_speaker_and_mic_untouched() {
+        let r = release_usb();
+        assert_eq!(&r[..3], &[0x02, 0x0e, 0]);
+        assert_eq!(&r[3..11], &[0; 8]);
+        assert_eq!((r[11], r[22]), (5, 5));
     }
 
     #[test]
