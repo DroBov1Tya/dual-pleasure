@@ -4,7 +4,9 @@ import { engine } from "../../api/engine";
 import type { AppSettings } from "../../api/types";
 import { h } from "../../ui/dom";
 import { field, note, section, toggleRow } from "../../ui/fields";
+import { themeChoice, setTheme, type ThemeChoice } from "../../app/theme";
 import { driverText } from "../../ui/format";
+import { choices } from "../../ui/fields";
 
 const VIGEM_URL = "https://github.com/nefarius/ViGEmBus/releases";
 const HIDHIDE_URL = "https://github.com/nefarius/HidHide/releases";
@@ -27,6 +29,18 @@ async function fill(el: HTMLElement): Promise<void> {
   port.addEventListener("change", () => edit((a) => (a.remote_api.port = Number(port.value) || 6969)));
 
   el.append(
+    section(
+      "Appearance",
+      choices<ThemeChoice>(
+        themeChoice(),
+        [
+          { value: "dark", title: "Dark", text: "The default. Easy on the eyes in a dark room." },
+          { value: "light", title: "Light", text: "Bright surfaces with dark text." },
+          { value: "system", title: "Match the system", text: "Follows the light or dark setting of your OS." },
+        ],
+        (v) => setTheme(v),
+      ),
+    ),
     section(
       "Window",
       toggleRow("Close to the tray", app.close_to_tray, (v) => edit((a) => (a.close_to_tray = v)), "Controllers keep working while the app is in the tray."),

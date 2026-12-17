@@ -17,7 +17,6 @@ export function buildMotion(title: string, range: number, unit: (v: number) => s
   const el = h("figure", { class: "motion" }, h("figcaption", null, title, h("span", { class: "motion-values" }, ...values)), canvas);
   const history: [number, number, number][] = [];
   const ctx = canvas.getContext("2d")!;
-  const colors = ["#e5484d", "#30a46c", "#3e63dd"];
 
   return {
     el,
@@ -25,16 +24,27 @@ export function buildMotion(title: string, range: number, unit: (v: number) => s
       history.push(v);
       if (history.length > SAMPLES) history.shift();
       v.forEach((n, i) => (values[i].textContent = `${AXES[i]} ${unit(n)}`));
+      // Crisp on high-density screens; colours follow the theme.
+      const dpr = window.devicePixelRatio || 1;
+      const want = Math.round(canvas.clientWidth * dpr);
+      if (want > 0 && canvas.width !== want) {
+        canvas.width = want;
+        canvas.height = Math.round(120 * dpr);
+      }
+      const css = getComputedStyle(document.documentElement);
+      const colors = ["--axis-x", "--axis-y", "--axis-z"].map((v) => css.getPropertyValue(v).trim());
       const { width, height } = canvas;
       ctx.clearRect(0, 0, width, height);
-      ctx.strokeStyle = "rgba(255,255,255,0.08)";
+      ctx.lineWidth = dpr;
+      ctx.strokeStyle = css.getPropertyValue("--chart-grid").trim();
       ctx.beginPath();
       ctx.moveTo(0, height / 2);
       ctx.lineTo(width, height / 2);
       ctx.stroke();
       for (let axis = 0; axis < 3; axis++) {
         ctx.strokeStyle = colors[axis];
-        ctx.lineWidth = 1.5;
+        ctx.lineWidth = 1.75 * dpr;
+        ctx.lineJoin = "round";
         ctx.beginPath();
         history.forEach((sample, i) => {
           const x = (i / (SAMPLES - 1)) * width;

@@ -3,6 +3,7 @@
 import { engine } from "../../api/engine";
 import { h } from "../../ui/dom";
 import { driverText } from "../../ui/format";
+import { icon } from "../../ui/icons";
 
 export function renderEmpty(): HTMLElement {
   const drivers = h("dl", { class: "facts" });
@@ -18,7 +19,7 @@ export function renderEmpty(): HTMLElement {
   return h(
     "div",
     { class: "empty" },
-    h("div", { class: "empty-art", "aria-hidden": "true" }),
+    h("div", { class: "empty-art", "aria-hidden": "true" }, icon("gamepad", 40)),
     h("h1", null, "Connect a controller"),
     h(
       "p",

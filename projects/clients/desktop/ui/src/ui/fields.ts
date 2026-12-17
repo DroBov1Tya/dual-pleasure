@@ -1,6 +1,7 @@
 // Form controls the pages are made of. Each takes the current value and reports changes.
 
 import { h } from "./dom";
+import { icon } from "./icons";
 
 export function field(label: string, control: HTMLElement, hint?: string): HTMLElement {
   return h("label", { class: "field" }, h("span", { class: "field-label" }, label), control, hint ? h("span", { class: "field-hint" }, hint) : null);
@@ -79,7 +80,14 @@ export function choices<T extends string>(
       const input = h("input", { type: "radio", name, value: o.value });
       input.checked = o.value === value;
       input.addEventListener("change", () => input.checked && onChange(o.value));
-      return h("label", { class: "choice" }, input, h("span", { class: "choice-title" }, o.title), h("span", { class: "choice-text" }, o.text));
+      return h(
+        "label",
+        { class: "choice" },
+        input,
+        h("span", { class: "choice-check", "aria-hidden": "true" }, icon("check", 14)),
+        h("span", { class: "choice-title" }, o.title),
+        h("span", { class: "choice-text" }, o.text),
+      );
     }),
   );
 }
@@ -93,5 +101,5 @@ export function section(title: string, ...children: (HTMLElement | null)[]): HTM
 }
 
 export function note(text: string, tone: "info" | "warn" = "info"): HTMLElement {
-  return h("p", { class: `note note-${tone}` }, text);
+  return h("p", { class: `note note-${tone}` }, icon(tone === "warn" ? "alert" : "info", 18), h("span", null, text));
 }

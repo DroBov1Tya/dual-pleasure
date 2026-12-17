@@ -1,65 +1,99 @@
-// The list of connected controllers, each with its link and battery, and the way to the
-// app's own settings.
+// The list of connected controllers, the theme switch, and the way to the app's settings.
 
 import { store } from "../app/state";
+import { setTheme, themeChoice, type ThemeChoice } from "../app/theme";
 import type { ControllerInfo } from "../api/types";
-import { clear, h, s } from "../ui/dom";
+import { clear, h } from "../ui/dom";
 import { kindName, transportName } from "../ui/format";
+import { icon, type IconName } from "../ui/icons";
 
 export function renderSidebar(el: HTMLElement): void {
   clear(el);
-  el.append(
-    h("div", { class: "brand" }, h("span", { class: "brand-mark", "aria-hidden": "true" }), "Dual Pleasure"),
-    h("h2", { class: "sidebar-title" }, store.controllers.length ? "Controllers" : "No controllers"),
-  );
-  const list = h("ul", { class: "pad-list" });
-  for (const c of store.controllers) list.append(item(c));
-  el.append(list);
+  el.append(h("div", { class: "brand" }, h("span", { class: "brand-mark", "aria-hidden": "true" }), "Dual Pleasure"));
+  el.append(h("p", { class: "sidebar-label" }, "Controllers"));
+  if (store.controllers.length === 0) {
+    el.append(h("p", { class: "sidebar-empty" }, "None connected yet."));
+  } else {
+    const list = h("ul", { class: "pad-list" });
+    for (const c of store.controllers) list.append(item(c));
+    el.append(list);
+  }
   el.append(
     h(
-      "button",
-      {
-        type: "button",
-        class: "sidebar-settings",
-        "aria-current": store.view === "app" ? "page" : undefined,
-        onclick: () => store.open("app"),
-      },
-      "App settings",
+      "div",
+      { class: "sidebar-foot" },
+      themeSwitch(() => renderSidebar(el)),
+      h(
+        "button",
+        {
+          type: "button",
+          class: "nav-row",
+          "aria-current": store.view === "app" ? "page" : undefined,
+          onclick: () => store.open("app"),
+        },
+        h("span", { class: "nav-row-icon" }, icon("settings", 18)),
+        "Settings",
+      ),
     ),
   );
 }
 
 function item(c: ControllerInfo): HTMLElement {
   const active = store.view === "controller" && store.selected === c.id;
+  const b = c.battery;
+  const low = b !== null && b.percent < 20 && b.charge === "discharging";
   return h(
     "li",
     null,
     h(
       "button",
       { type: "button", class: "pad-item", "aria-current": active ? "true" : undefined, onclick: () => store.select(c.id) },
-      h("span", { class: "pad-item-name" }, kindName[c.kind]),
+      h("span", { class: "avatar" }, icon("gamepad", 20), h("span", { class: "avatar-dot", "aria-hidden": "true" })),
       h(
         "span",
-        { class: "pad-item-meta" },
-        h("span", { class: "dot dot-on", "aria-hidden": "true" }),
-        `Connected, ${transportName[c.transport]}`,
+        { class: "pad-item-text" },
+        h("span", { class: "pad-item-name" }, kindName[c.kind]),
+        h("span", { class: "pad-item-meta" }, transportName[c.transport]),
       ),
-      battery(c),
+      b
+        ? h(
+            "span",
+            { class: "pad-item-battery" + (low ? " is-low" : ""), title: "Battery" },
+            b.charge !== "discharging" ? icon("bolt", 13) : null,
+            `${b.charge === "full" ? 100 : b.percent}%`,
+          )
+        : null,
     ),
   );
 }
 
-function battery(c: ControllerInfo): HTMLElement | null {
-  const b = c.battery;
-  if (!b) return null;
-  const low = b.percent < 20 && b.charge === "discharging";
-  const icon = s(
-    "svg",
-    { viewBox: "0 0 26 12", width: 26, height: 12, "aria-hidden": "true", class: "battery-icon" + (low ? " is-low" : "") },
-    s("rect", { x: 0.5, y: 0.5, width: 22, height: 11, rx: 2.5, fill: "none", stroke: "currentColor" }),
-    s("rect", { x: 23.5, y: 3.5, width: 2, height: 5, rx: 1, fill: "currentColor" }),
-    s("rect", { x: 2, y: 2, width: (19 * b.percent) / 100, height: 8, rx: 1.5, fill: "currentColor" }),
+const THEMES: [ThemeChoice, IconName, string][] = [
+  ["dark", "moon", "Dark theme"],
+  ["light", "sun", "Light theme"],
+  ["system", "monitor", "Match the system"],
+];
+
+export function themeSwitch(changed: () => void): HTMLElement {
+  const current = themeChoice();
+  return h(
+    "div",
+    { class: "theme-switch", role: "radiogroup", "aria-label": "Theme" },
+    ...THEMES.map(([value, name, label]) =>
+      h(
+        "button",
+        {
+          type: "button",
+          role: "radio",
+          "aria-checked": String(value === current),
+          "aria-label": label,
+          title: label,
+          onclick: () => {
+            setTheme(value);
+            changed();
+          },
+        },
+        icon(name, 16),
+      ),
+    ),
   );
-  const label = b.charge === "full" ? "100%" : `${b.percent}%${b.charge === "charging" ? " ⚡" : ""}`;
-  return h("span", { class: "pad-item-battery", title: "Battery" }, icon, label);
 }
