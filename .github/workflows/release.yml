@@ -49,12 +49,12 @@ jobs:
             target: x86_64-pc-windows-msvc
             bundles: nsis,msi
           - name: Windows ARM64
-            runner: windows-latest
+            runner: windows-11-arm
             target: aarch64-pc-windows-msvc
             # WiX cannot build ARM64 MSI packages; the NSIS installer covers it.
             bundles: nsis
           - name: macOS Apple Silicon
-            runner: macos-latest
+            runner: macos-15
             target: aarch64-apple-darwin
             bundles: app,dmg
     runs-on: ${{ matrix.runner }}
