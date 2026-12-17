@@ -14,7 +14,7 @@ export interface MotionView {
 export function buildMotion(title: string, range: number, unit: (v: number) => string): MotionView {
   const canvas = h("canvas", { class: "motion-canvas", width: 520, height: 120, "aria-hidden": "true" });
   const values = AXES.map((a) => h("span", { class: `motion-value axis-${a.toLowerCase()}` }, `${a} 0`));
-  const el = h("figure", { class: "motion" }, h("figcaption", null, title, h("span", { class: "motion-values" }, ...values)), canvas);
+  const el = h("figure", { class: "motion" }, h("figcaption", null, h("span", { class: "motion-title" }, title), h("span", { class: "motion-values" }, ...values)), canvas);
   const history: [number, number, number][] = [];
   const ctx = canvas.getContext("2d")!;
 

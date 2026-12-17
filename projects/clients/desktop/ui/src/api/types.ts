@@ -1,6 +1,6 @@
 // The engine's words as they reach the window: mirrors of dp_protocol, serialised by serde.
 
-export type ControllerKind = "dual_sense" | "dual_sense_edge" | "dual_shock4" | "xbox";
+export type ControllerKind = "dual_sense" | "dual_sense_edge" | "dual_shock4" | "xbox" | "generic";
 export type Transport = "usb" | "bluetooth" | "x_input";
 export type ChargeState = "discharging" | "charging" | "full";
 export type EmulationTarget = "off" | "xbox360" | "dual_shock4" | "dual_sense";
@@ -38,7 +38,22 @@ export interface ControllerInfo {
   emulation: EmulationState;
   player: number | null;
   hidden: boolean;
+  hiding_problem: string | null;
   haptics: HapticsState;
+  details: ControllerDetails;
+}
+
+export interface ControllerDetails {
+  name: string | null;
+  manufacturer: string | null;
+  vendor_id: number;
+  product_id: number;
+  serial: string | null;
+  firmware: string | null;
+  path: string | null;
+  connected_at_ms: number;
+  virtual_port: number | null;
+  layout: string | null;
 }
 
 export interface Stick {
@@ -157,7 +172,6 @@ export type DriverState =
   | { state: "error"; detail: string };
 
 export interface SystemStatus {
-  vigem: DriverState;
   hidhide: DriverState;
   usbip: DriverState;
   remote_api_port: number | null;

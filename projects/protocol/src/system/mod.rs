@@ -4,11 +4,9 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SystemStatus {
-    /// ViGEmBus makes the virtual pads.
-    pub vigem: DriverState,
     /// HidHide hides physical pads from games.
     pub hidhide: DriverState,
-    /// usbip-win2 attaches the virtual wired DualSense.
+    /// usbip-win2 attaches the virtual pads to Windows.
     pub usbip: DriverState,
     /// The UDP port the remote API listens on, when it does.
     pub remote_api_port: Option<u16>,

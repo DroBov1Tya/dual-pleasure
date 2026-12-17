@@ -16,6 +16,21 @@ pub struct XGamepad {
     pub thumb_ry: i16,
 }
 
+impl XGamepad {
+    /// The 20-byte report a wired Xbox 360 pad sends on its interrupt IN endpoint.
+    pub fn to_report(self) -> [u8; 20] {
+        let mut r = [0u8; 20];
+        r[1] = 0x14;
+        r[2..4].copy_from_slice(&self.buttons.to_le_bytes());
+        r[4] = self.left_trigger;
+        r[5] = self.right_trigger;
+        for (i, v) in [self.thumb_lx, self.thumb_ly, self.thumb_rx, self.thumb_ry].iter().enumerate() {
+            r[6 + i * 2..8 + i * 2].copy_from_slice(&v.to_le_bytes());
+        }
+        r
+    }
+}
+
 const PAIRS: [(Buttons, u16); 15] = [
     (Buttons::DPAD_UP, 0x0001),
     (Buttons::DPAD_DOWN, 0x0002),
@@ -83,6 +98,16 @@ mod tests {
     fn axes_reach_both_ends() {
         assert_eq!((axis(0), axis(255)), (i16::MIN, i16::MAX));
         assert_eq!((axis_inverted(0), axis_inverted(255)), (i16::MAX, i16::MIN));
+    }
+
+    #[test]
+    fn report_layout() {
+        let pad = XGamepad { buttons: 0x1001, left_trigger: 7, right_trigger: 9, thumb_lx: -2, thumb_ly: 3, thumb_rx: 0, thumb_ry: i16::MAX };
+        let r = pad.to_report();
+        assert_eq!(&r[..6], &[0x00, 0x14, 0x01, 0x10, 7, 9]);
+        assert_eq!(&r[6..8], &(-2i16).to_le_bytes());
+        assert_eq!(&r[12..14], &i16::MAX.to_le_bytes());
+        assert_eq!(&r[14..], &[0; 6]);
     }
 
     #[test]

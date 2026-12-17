@@ -122,7 +122,9 @@ pub fn infos(shared: &Shared) -> Vec<ControllerInfo> {
                 emulation: EmulationState::Native,
                 player: Some(slot),
                 hidden: false,
+                hiding_problem: None,
                 haptics: HapticsState::Off,
+                details: Default::default(),
             })
         })
         .collect()

@@ -14,7 +14,8 @@ export interface PadView {
 }
 
 export function buildPad(kind: ControllerKind): PadView {
-  const art: PadArt = kind === "xbox" ? drawXbox() : drawPlayStation(kind);
+  // A gamepad we do not know is drawn as the most common shape.
+  const art: PadArt = kind === "xbox" || kind === "generic" ? drawXbox() : drawPlayStation(kind);
   const dots = art.touch ? [0, 1].map(() => s("circle", { r: 11, class: "pad-touch" })) : [];
   if (art.touch) art.touch.layer.append(...dots);
 

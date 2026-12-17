@@ -8,7 +8,7 @@ import { themeChoice, setTheme, type ThemeChoice } from "../../app/theme";
 import { driverText } from "../../ui/format";
 import { choices } from "../../ui/fields";
 
-const VIGEM_URL = "https://github.com/nefarius/ViGEmBus/releases";
+const USBIP_URL = "https://github.com/vadimgrn/usbip-win2/releases";
 const HIDHIDE_URL = "https://github.com/nefarius/HidHide/releases";
 
 export function renderAppSettings(): HTMLElement {
@@ -38,7 +38,7 @@ async function fill(el: HTMLElement): Promise<void> {
           { value: "light", title: "Light", text: "Bright surfaces with dark text." },
           { value: "system", title: "Match the system", text: "Follows the light or dark setting of your OS." },
         ],
-        (v) => setTheme(v),
+        (v, origin) => setTheme(v, origin),
       ),
     ),
     section(
@@ -61,12 +61,11 @@ async function fill(el: HTMLElement): Promise<void> {
       h(
         "dl",
         { class: "facts" },
-        h("div", null, h("dt", null, "ViGEmBus"), h("dd", null, driverText(status.vigem))),
         h("div", null, h("dt", null, "HidHide"), h("dd", null, driverText(status.hidhide))),
         h("div", null, h("dt", null, "usbip-win2"), h("dd", null, driverText(status.usbip))),
         h("div", null, h("dt", null, "Settings file"), h("dd", { class: "mono-path" }, status.settings_path)),
       ),
-      status.vigem.state === "missing" ? note(`Xbox 360 and DualShock 4 emulation need ViGEmBus. Install it: ${VIGEM_URL}`, "warn") : null,
+      status.usbip.state === "missing" ? note(`Virtual controllers (Xbox 360, DualShock 4, wired DualSense) need usbip-win2. Install it: ${USBIP_URL}`, "warn") : null,
       status.hidhide.state === "missing" ? note(`HidHide hides the real controller from games so input is not doubled: ${HIDHIDE_URL}`) : null,
     ),
   );

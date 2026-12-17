@@ -4,9 +4,8 @@ use dp_protocol::settings::ControllerSettings;
 
 use super::deadzone;
 
-/// The full DualShock 4 input report, without its report id: 63 bytes, the layout ViGEmBus
-/// takes in its extended DS4 report. `frame` counts reports; `timestamp` is in the pad's
-/// 5.33 µs units.
+/// The full DualShock 4 input report, without its report id: 63 bytes, as a USB DualShock 4
+/// sends it. `frame` counts reports; `timestamp` is in the pad's 5.33 µs units.
 pub fn ds4_report(
     input: &InputState,
     settings: &ControllerSettings,

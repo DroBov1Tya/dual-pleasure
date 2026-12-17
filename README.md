@@ -10,7 +10,11 @@ lights, rumble and controller emulation, in a native Rust + Tauri desktop app.
 ## Features
 
 - **Controllers:** DualSense, DualSense Edge, DualShock 4 (USB and Bluetooth), and Xbox pads
-  through XInput. Pads are found as they connect, and each keeps its own profile.
+  through XInput. **Any other gamepad**, even an unbranded one, is read through its HID
+  descriptor: sticks are told from triggers by where they rest, and buttons follow the
+  standard pad layout. Pads are found as they connect, and each keeps its own profile.
+- **Details for every pad:** name, vendor and product ID, serial number, firmware, device path,
+  connected time, report rate and virtual device port, with copy buttons.
 - **Live controller view:**
   - a realistic drawing that lights up held buttons, moving sticks, trigger travel and touches;
   - gyro and accelerometer traces;
@@ -25,10 +29,14 @@ lights, rumble and controller emulation, in a native Rust + Tauri desktop app.
 
   | Mode | Games see | Use it for |
   |---|---|---|
-  | Xbox 360 | An Xbox 360 pad (ViGEmBus) | Almost every PC game |
-  | DualShock 4 | A DS4 with gyro and touchpad (ViGEmBus) | Games and Steam with PlayStation support |
+  | Xbox 360 | A wired Xbox 360 pad | Almost every PC game |
+  | DualShock 4 | A DS4 with gyro and touchpad | Games and Steam with PlayStation support |
   | Wired DualSense | A DualSense on a cable (USB/IP) | DualSense games over Bluetooth, with haptics and triggers |
   | Off | The real pad | DualSense games on a cable |
+
+  Every virtual pad is a real USB device to Windows, served by the app's own USB/IP server and
+  attached by usbip-win2. No ViGEmBus is needed. While a virtual pad is active, the real pad is
+  hidden from games, so input is never doubled.
 
 - **Lights:**
   - light bar colour, brightness and effects (steady, breathing, rainbow, battery level);
@@ -61,14 +69,11 @@ The builds are not code-signed yet:
   xattr -dr com.apple.quarantine "/Applications/Dual Pleasure.app"
   ```
 
-**Windows drivers**, as needed:
+**Windows drivers for emulation:**
 
-- [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases) for Xbox 360 and DualShock 4
-  emulation.
-- [HidHide](https://github.com/nefarius/HidHide/releases) to hide the real pad from games, so
-  input is not doubled. Run the app as administrator to use it.
-- [usbip-win2](https://github.com/vadimgrn/usbip-win2/releases) and HidHide for the wired
-  DualSense mode.
+- [usbip-win2](https://github.com/vadimgrn/usbip-win2/releases) attaches the virtual pads.
+- [HidHide](https://github.com/nefarius/HidHide/releases) hides the real pad from games while a
+  virtual pad stands in, so input is not doubled. Run the app as administrator to use it.
 
 **Linux** needs hidraw access, for example with a udev rule:
 
@@ -88,7 +93,8 @@ Closing the window keeps the app in the tray, so controllers keep working.
 
 **If something does not work:**
 
-- **Double input:** turn on *Hide the real controller from games*.
+- **Double input or the camera turning on L2:** the game also sees the real pad. Install
+  HidHide and run as administrator; the Emulation tab says what went wrong.
 - **No haptics from sound:** play Windows audio on speakers or headphones, not on the
   controller.
 - **Bluetooth stutter:** use a Bluetooth 5 adapter on a USB 2.0 port.
@@ -140,9 +146,9 @@ cargo test -p dp-protocol -p dp-core
 ```text
 projects/protocol        shared types: controller, input, feedback, settings
 projects/core            the engine
-  device/                HID drivers for DualSense and DualShock 4, plus XInput
+  device/                HID drivers for DualSense and DualShock 4, a generic HID driver, XInput
   session/               one thread per pad: read, emulate, compute feedback, write
-  emulation/             ViGEmBus client, and the USB/IP server for the virtual wired DualSense
+  emulation/             USB/IP server and virtual pads: Xbox 360, DualShock 4, wired DualSense
   haptics/               audio capture, filter and resampler, USB and Bluetooth (report 0x32) output
   remote/                the mod API, including DSX compatibility
 projects/clients/desktop Tauri app: Rust commands, plus a TypeScript UI
@@ -167,7 +173,11 @@ Dual Pleasure stands on the work of these projects and people:
 
 - [SAxense](https://github.com/egormanga/SAxense), for the Bluetooth haptics format;
 - DualSenseX, for the mod protocol;
-- [ViGEmBus](https://github.com/nefarius/ViGEmBus) and [HidHide](https://github.com/nefarius/HidHide) by Nefarius;
+- [HidHide](https://github.com/nefarius/HidHide) by Nefarius; the virtual DualShock 4 report
+  descriptor is the one published in [ViGEmBus](https://github.com/nefarius/ViGEmBus)
+  (BSD-3-Clause);
+- the Xbox 360 descriptors as documented by partsnotincluded.com, tattiebogle.net and
+  [GP2040-CE](https://github.com/OpenStickCommunity/GP2040-CE);
 - [usbip-win2](https://github.com/vadimgrn/usbip-win2);
 - [ds5-untethered](https://github.com/Midzer00/ds5-untethered), which proved the
   wired-over-Bluetooth idea (no code is used);

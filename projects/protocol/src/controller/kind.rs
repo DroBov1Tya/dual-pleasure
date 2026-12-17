@@ -8,6 +8,8 @@ pub enum ControllerKind {
     DualSenseEdge,
     DualShock4,
     Xbox,
+    /// Any other gamepad: read through its HID descriptor and laid out like a standard pad.
+    Generic,
 }
 
 impl ControllerKind {
@@ -17,6 +19,7 @@ impl ControllerKind {
             Self::DualSenseEdge => "DualSense Edge",
             Self::DualShock4 => "DualShock 4",
             Self::Xbox => "Xbox Controller",
+            Self::Generic => "Gamepad",
         }
     }
 

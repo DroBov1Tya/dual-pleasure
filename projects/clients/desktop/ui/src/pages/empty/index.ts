@@ -11,7 +11,7 @@ export function renderEmpty(): HTMLElement {
     .systemStatus()
     .then((st) => {
       drivers.append(
-        h("div", null, h("dt", null, "ViGEmBus"), h("dd", null, driverText(st.vigem))),
+        h("div", null, h("dt", null, "usbip-win2"), h("dd", null, driverText(st.usbip))),
         h("div", null, h("dt", null, "HidHide"), h("dd", null, driverText(st.hidhide))),
       );
     })

@@ -24,7 +24,7 @@ export async function renderRumble(el: HTMLElement, info: ControllerInfo): Promi
   );
 
   if (info.kind === "xbox") {
-    el.append(note("An Xbox controller gets rumble from games directly. Check here that its motors work."), tester);
+    el.append(note("An Xbox controller gets rumble from games directly. Check here that its motors work."), h("div", { class: "one-column" }, tester));
     return;
   }
 
@@ -33,7 +33,12 @@ export async function renderRumble(el: HTMLElement, info: ControllerInfo): Promi
   const edit = (f: () => void) => store.edit(info.id, f);
   const isDualSense = info.kind === "dual_sense" || info.kind === "dual_sense_edge";
 
-  el.append(
+  // Two columns: the game's rumble and the motor test on the left; on a DualSense, haptics
+  // from sound on the right.
+  const first = h("div", { class: "column" });
+  const second = h("div", { class: "column" });
+  el.append(h("div", { class: "two-columns" }, first, second));
+  first.append(
     section(
       "Rumble in games",
       field(
@@ -55,10 +60,12 @@ export async function renderRumble(el: HTMLElement, info: ControllerInfo): Promi
   if (isDualSense) {
     const outputs = await engine.audioOutputs().catch(() => [] as string[]);
     const built = hapticsSection(info.id, outputs);
-    el.append(built.el);
+    second.append(built.el);
     stop = built.stop;
+    first.append(tester);
+  } else {
+    second.append(tester);
   }
-  el.append(tester);
   return stop;
 }
 

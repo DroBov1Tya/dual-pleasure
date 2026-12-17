@@ -11,7 +11,7 @@ pub async fn audio_outputs(engine: State<'_, Engine>) -> Result<Vec<String>, Str
         .map_err(|e| e.to_string())
 }
 
-/// Asks the bus, so it may take a moment when ViGEmBus is missing: run off the main thread.
+/// Looks for drivers on disk: run off the main thread.
 #[tauri::command]
 pub async fn system_status(engine: State<'_, Engine>) -> Result<SystemStatus, String> {
     let engine = engine.inner().clone();
