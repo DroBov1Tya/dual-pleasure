@@ -31,11 +31,20 @@ export async function renderLighting(el: HTMLElement, info: ControllerInfo): Pro
         onclick: () => {
           colorInput.value = c;
           edit(() => (light.color = fromHex(c)));
+          markSwatches();
         },
       }),
     ),
   );
-  colorInput.addEventListener("input", () => edit(() => (light.color = fromHex(colorInput.value))));
+  // The swatch of the colour in use wears a ring.
+  const markSwatches = () => {
+    [...swatches.children].forEach((b, i) => b.setAttribute("aria-pressed", String(PRESETS[i] === colorInput.value.toLowerCase())));
+  };
+  markSwatches();
+  colorInput.addEventListener("input", () => {
+    edit(() => (light.color = fromHex(colorInput.value)));
+    markSwatches();
+  });
 
   const period = h("div");
   const drawPeriod = () => {
@@ -68,10 +77,12 @@ export async function renderLighting(el: HTMLElement, info: ControllerInfo): Pro
   );
   drawPeriod();
 
-  el.append(
+  const columns = h("div", { class: isDualSense ? "two-columns" : "one-column" });
+  el.append(columns);
+  columns.append(
     section(
       "Light bar",
-      h("div", { class: "color-row" }, colorInput, swatches),
+      h("div", { class: "color-row" }, h("span", { class: "color-well" }, colorInput), swatches),
       field("Brightness", slider({ value: light.brightness, min: 0, max: 100, unit: "%", onInput: (v) => edit(() => (light.brightness = v)) })),
       field("Effect", effect, "Battery level goes from green to red and blinks below 15%."),
       period,
@@ -84,7 +95,7 @@ export async function renderLighting(el: HTMLElement, info: ControllerInfo): Pro
     ),
   );
 
-  if (isDualSense) el.append(playerLeds(info.id, light.player_leds, light.player_led_brightness, light.mic_led));
+  if (isDualSense) columns.append(playerLeds(info.id, light.player_leds, light.player_led_brightness, light.mic_led));
 }
 
 function playerLeds(id: string, mode: PlayerLeds, brightness: PlayerLedBrightness, mic: MicLed): HTMLElement {

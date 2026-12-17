@@ -11,7 +11,7 @@ const MODES = Object.keys(triggerModeName) as TriggerMode[];
 
 export function triggerEditor(title: string, initial: TriggerEffect, onChange: (e: TriggerEffect) => void): HTMLElement {
   let effect: TriggerEffect = structuredClone(initial);
-  const strip = h("div", { class: "zone-strip", "aria-label": "Force along the trigger's travel" });
+  const strip = h("div", { class: "zone-strip", role: "img", "aria-label": "Force along the trigger's travel" });
   const params = h("div", { class: "params" });
   const modeSelect = select<TriggerMode>(
     effect.mode,
@@ -22,11 +22,21 @@ export function triggerEditor(title: string, initial: TriggerEffect, onChange: (
   const drawZones = () => {
     clear(strip);
     for (const z of zones(effect)) {
-      const zone = h("span", { class: "zone" });
+      const zone = h("span", { class: z === 0 ? "zone is-empty" : "zone" });
       zone.style.setProperty("--force", String(z / 8));
       strip.append(zone);
     }
   };
+
+  // The preset the trigger is set to, if any, is marked.
+  const same = (a: TriggerEffect, b: TriggerEffect) => {
+    const x = a as unknown as Record<string, unknown>;
+    const y = b as unknown as Record<string, unknown>;
+    const keys = Object.keys(x);
+    return keys.length === Object.keys(y).length && keys.every((k) => JSON.stringify(x[k]) === JSON.stringify(y[k]));
+  };
+  const chips = PRESETS.map((p) => h("button", { type: "button", class: "chip", onclick: () => set(structuredClone(p.effect)) }, p.name));
+  const markPreset = () => chips.forEach((chip, i) => chip.setAttribute("aria-pressed", String(same(PRESETS[i].effect, effect))));
 
   const set = (next: TriggerEffect) => {
     effect = next;
@@ -37,6 +47,7 @@ export function triggerEditor(title: string, initial: TriggerEffect, onChange: (
 
   const draw = () => {
     drawZones();
+    markPreset();
     clear(params);
     const e = effect as unknown as Record<string, unknown>;
     for (const key of Object.keys(e)) {
@@ -60,6 +71,7 @@ export function triggerEditor(title: string, initial: TriggerEffect, onChange: (
               e[key] = v;
               onChange(structuredClone(effect));
               drawZones();
+              markPreset();
             },
           }),
         ),
@@ -68,11 +80,7 @@ export function triggerEditor(title: string, initial: TriggerEffect, onChange: (
   };
   draw();
 
-  const presets = h(
-    "div",
-    { class: "presets" },
-    ...PRESETS.map((p) => h("button", { type: "button", class: "chip", onclick: () => set(structuredClone(p.effect)) }, p.name)),
-  );
+  const presets = h("div", { class: "presets", role: "group", "aria-label": "Ready-made effects" }, ...chips);
 
   return h("section", { class: "section trigger-editor" }, h("h2", { class: "section-title" }, title), presets, field("Effect", modeSelect), strip, params);
 }
