@@ -3,7 +3,7 @@
 
 mod catalog;
 mod driver;
-mod dualsense;
+pub mod dualsense;
 mod dualshock4;
 mod frame;
 mod link;

@@ -12,9 +12,12 @@ rumble, adaptive triggers, the light bar, player LEDs and the mic LED. Rust and 
   can set the light bar colour.
 - **DualSense rumble** uses the classic two-motor emulation. The improved emulation turns on
   automatically on firmware 2.24 and later, and is always on for the Edge.
-- **Haptics from sound (DualSense, USB)**: what Windows plays is captured through WASAPI
-  loopback, run through a 4th-order Butterworth low-pass (160 Hz by default, adjustable) and
-  sent to channels 3 and 4 of the pad's audio output, where its actuators listen. Gain,
+- **Haptics from sound (DualSense, USB and Bluetooth)**: what Windows plays is captured
+  through WASAPI loopback and run through a 4th-order Butterworth low-pass (160 Hz by
+  default, adjustable). Over USB it goes to channels 3 and 4 of the pad's audio output, where
+  its actuators listen. Over Bluetooth it goes as output report 0x32: 3 kHz signed 8-bit
+  stereo PCM, 32 frames per report every 10.67 ms, the format found by
+  [SAxense](https://github.com/egormanga/SAxense). Gain,
   cutoff and the audio output are settings. Latency stays under 40 ms. While the game is not
   rumbling, the rumble flags are left out of the output report so they do not mute the
   actuators. The Controller tab shows the haptics level live.
@@ -45,8 +48,10 @@ rumble, adaptive triggers, the light bar, player LEDs and the mic LED. Rust and 
 - [HidHide](https://github.com/nefarius/HidHide/releases), optional. Hiding a pad needs the
   app to run as administrator.
 - WebView2. It ships with Windows 10 and 11.
-- For haptics from sound: the DualSense on a cable, and the Windows default output set to
-  speakers or headphones, not the controller.
+- For haptics from sound: the Windows default output set to speakers or headphones, not the
+  controller.
+- Bluetooth: a pad that is paired but switched off is skipped, and a pad that sends nothing
+  for 3 seconds counts as disconnected.
 
 ## Build
 
@@ -100,6 +105,5 @@ also works and gets a DSX-style reply.
 
 ## Not done yet
 
-- Haptics over Bluetooth (report 0x32, 3 kHz 8-bit PCM).
 - Sound to the pad's own speaker and headphone jack.
 - Gyro as mouse or stick, touchpad as mouse, per-game profiles, button remapping, macros.

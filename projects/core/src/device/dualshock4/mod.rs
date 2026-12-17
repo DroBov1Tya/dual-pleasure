@@ -16,20 +16,20 @@ const FEATURE_MAC_USB: u8 = 0x12;
 const FEATURE_CALIBRATION_BT: u8 = 0x05;
 const FEATURE_CALIBRATION_LEGACY: u8 = 0x02;
 
-/// Gets the pad ready to talk; returns its Bluetooth address when it gives one.
-pub fn prepare(device: &HidDevice, transport: Transport, serial: Option<&str>) -> Option<[u8; 6]> {
+/// Gets the pad ready to talk. Returns whether it answered (a paired pad that is switched
+/// off stays listed over Bluetooth but answers nothing) and its Bluetooth address.
+pub fn prepare(device: &HidDevice, transport: Transport, serial: Option<&str>) -> (bool, Option<[u8; 6]>) {
     match transport {
         Transport::Bluetooth => {
             let mut buf = [0u8; 41];
             buf[0] = FEATURE_CALIBRATION_BT;
-            if device.get_feature_report(&mut buf).is_err() {
+            let mut answered = device.get_feature_report(&mut buf).is_ok();
+            if !answered {
                 let mut legacy = [0u8; 37];
                 legacy[0] = FEATURE_CALIBRATION_LEGACY;
-                if let Err(err) = device.get_feature_report(&mut legacy) {
-                    tracing::warn!(%err, "DualShock 4 did not give its calibration");
-                }
+                answered = device.get_feature_report(&mut legacy).is_ok();
             }
-            serial.and_then(parse_mac)
+            (answered, serial.and_then(parse_mac))
         }
         _ => {
             let mut buf = [0u8; 16];
@@ -40,9 +40,9 @@ pub fn prepare(device: &HidDevice, transport: Transport, serial: Option<&str>) -
                     for (i, byte) in mac.iter_mut().enumerate() {
                         *byte = buf[6 - i];
                     }
-                    (mac != [0; 6]).then_some(mac)
+                    (true, (mac != [0; 6]).then_some(mac))
                 }
-                _ => serial.and_then(parse_mac),
+                _ => (true, serial.and_then(parse_mac)),
             }
         }
     }

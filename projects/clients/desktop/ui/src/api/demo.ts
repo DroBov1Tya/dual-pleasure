@@ -2,11 +2,14 @@
 // whose sticks circle, buttons cycle and gyro sways, so the pages can be seen and styled
 // without hardware. Never used inside the app.
 
-import type { AppSettings, ControllerInfo, ControllerSettings, SystemStatus, Telemetry } from "./types";
+import type { AppSettings, ControllerInfo, ControllerKind, ControllerSettings, SystemStatus, Telemetry } from "./types";
+
+/** `?kind=xbox` or `?kind=dual_shock4` shows another model. */
+const kind = (new URLSearchParams(location.search).get("kind") ?? "dual_sense") as ControllerKind;
 
 const info: ControllerInfo = {
   id: "a0:5a:5e:12:34:56",
-  kind: "dual_sense",
+  kind,
   transport: "bluetooth",
   battery: { percent: 72, charge: "discharging" },
   emulation: { state: "active", detail: "xbox360" },
@@ -55,7 +58,7 @@ function telemetry(): Telemetry {
       game_rumble: { large: 0, small: 0 },
       light: settings.light.color,
       player_leds: 0b00100,
-      mic_led: false,
+      mic_led: Math.floor(t) % 4 < 2,
       left_trigger: settings.triggers.left,
       right_trigger: settings.triggers.right,
       haptics_level: Math.round(Math.max(0, 255 * Math.sin(t * 3) * Math.sin(t * 0.7))),

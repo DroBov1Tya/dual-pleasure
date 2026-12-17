@@ -50,21 +50,25 @@ impl Opened {
             .with_context(|| format!("opening {}", candidate.kind.display_name()))?;
         device.set_blocking_mode(true).ok();
 
-        let (mac, model) = match candidate.kind {
+        let (reachable, mac, model) = match candidate.kind {
             ControllerKind::DualSense | ControllerKind::DualSenseEdge => {
                 let edge = candidate.kind == ControllerKind::DualSenseEdge;
                 let prepared = dualsense::prepare(&device, candidate.transport, edge);
                 (
+                    prepared.reachable,
                     prepared.mac,
                     Model::DualSense(dualsense::Output::new(candidate.transport, prepared.vibration_v2)),
                 )
             }
-            ControllerKind::DualShock4 => (
-                dualshock4::prepare(&device, candidate.transport, candidate.serial.as_deref()),
-                Model::DualShock4(dualshock4::Output::new(candidate.transport)),
-            ),
+            ControllerKind::DualShock4 => {
+                let (reachable, mac) = dualshock4::prepare(&device, candidate.transport, candidate.serial.as_deref());
+                (reachable, mac, Model::DualShock4(dualshock4::Output::new(candidate.transport)))
+            }
             ControllerKind::Xbox => anyhow::bail!("Xbox pads are read through XInput"),
         };
+        if !reachable && candidate.transport == Transport::Bluetooth {
+            anyhow::bail!("{} is paired but not answering", candidate.kind.display_name());
+        }
         let id = match mac {
             Some(mac) => ControllerId::from_mac(mac),
             None => ControllerId(format!("path-{:08x}", crc32fast::hash(candidate.path.as_bytes()))),

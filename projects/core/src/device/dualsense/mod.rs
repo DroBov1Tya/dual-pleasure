@@ -1,5 +1,6 @@
 //! The DualSense and DualSense Edge: input reports, output reports and adaptive triggers.
 
+pub mod haptics;
 mod input;
 mod output;
 mod trigger;
@@ -19,6 +20,9 @@ const VIBRATION_V2_SINCE: u16 = 0x0224;
 
 /// What the pad told us while getting ready.
 pub struct Prepared {
+    /// The pad answered at all: a paired pad that is switched off stays listed by Windows
+    /// over Bluetooth, but answers nothing.
+    pub reachable: bool,
     pub mac: Option<[u8; 6]>,
     /// The firmware supports the improved rumble emulation.
     pub vibration_v2: bool,
@@ -30,13 +34,15 @@ const FEATURE_CALIBRATION: u8 = 0x05;
 /// reports also switches a Bluetooth pad to full reports.
 pub fn prepare(device: &HidDevice, transport: Transport, edge: bool) -> Prepared {
     let mac = read_mac(device, transport);
-    let vibration_v2 = edge || match firmware_update_version(device) {
+    let firmware = firmware_update_version(device);
+    let reachable = mac.is_some() || firmware.is_some();
+    let vibration_v2 = edge || match firmware {
         Some(version) => version >= VIBRATION_V2_SINCE,
         // SDL's choice: assume a Bluetooth pad is recent enough.
         None => transport == Transport::Bluetooth,
     };
     tracing::debug!(?mac, vibration_v2, "DualSense ready");
-    Prepared { mac, vibration_v2 }
+    Prepared { reachable, mac, vibration_v2 }
 }
 
 fn firmware_update_version(device: &HidDevice) -> Option<u16> {

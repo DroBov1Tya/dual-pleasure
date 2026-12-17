@@ -2,3 +2,4 @@
 node_modules/
 /projects/clients/desktop/dist/
 /projects/clients/desktop/gen/
+/release

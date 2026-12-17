@@ -7,7 +7,7 @@
 
 /* The stage: the one dark, lit place of the window. */
 .stage {
-  background: var(--stage);
+  background: radial-gradient(ellipse 70% 60% at 50% 42%, #2c3447 0%, #1b2130 55%, var(--stage) 100%);
   border-radius: var(--radius-l);
   padding: 22px 22px 18px;
   color: #c9cfdc;
@@ -17,82 +17,77 @@
   display: block;
   width: 100%;
   height: auto;
+  overflow: visible;
 }
 
-.pad-body {
-  fill: #eef0f4;
-}
-
-.pad-part,
-.pad-button {
-  fill: #d4d8e1;
-  stroke: #b5bbc8;
-  stroke-width: 1;
-  transition: fill 60ms linear;
-}
-
-.pad-body ~ .pad-button {
-  fill: #e2e5eb;
-}
-
-.pad-button.is-on {
+/* A held button: its own outline lit in the accent over its drawing. */
+.pad-press {
   fill: var(--accent);
-  stroke: var(--accent);
-  filter: drop-shadow(0 0 6px var(--accent));
+  opacity: 0;
+  transition: opacity 70ms linear;
+  pointer-events: none;
 }
 
-.pad-button.is-lit:not(.is-on) {
-  fill: #ff8a3d;
-  stroke: #ff8a3d;
-}
-
-.pad-well {
-  fill: #20283a;
+.pad-button.is-on .pad-press {
+  opacity: 0.78;
+  filter: drop-shadow(0 0 10px var(--accent));
 }
 
 .pad-trigger-fill {
   fill: var(--accent);
+  opacity: 0.9;
+}
+
+.pad-trigger-label,
+.pad-shoulder-label {
+  fill: #9aa1b0;
+  font-size: 17px;
+  font-weight: 600;
+  text-anchor: middle;
+  pointer-events: none;
+}
+
+.pad-shoulder-label {
+  font-size: 13px;
+  fill: #6e7587;
+}
+
+.pad-letter {
+  font-size: 24px;
+  font-weight: 700;
+  text-anchor: middle;
+  pointer-events: none;
 }
 
 .pad-lightbar {
-  fill: #4a6cff;
-  filter: drop-shadow(0 0 5px currentColor);
+  color: #4a6cff;
+  transition: color 120ms linear;
 }
 
 .pad-led {
-  fill: #c7ccd6;
+  fill: #3a3e47;
 }
 
 .pad-led.is-on {
-  fill: var(--accent);
-  filter: drop-shadow(0 0 4px var(--accent));
+  fill: #ffffff;
+  filter: drop-shadow(0 0 4px #ffffff);
+}
+
+.pad-mic {
+  fill: #3a3e47;
+}
+
+.pad-mic.is-lit {
+  fill: #ff8a2a;
+  filter: drop-shadow(0 0 5px #ff8a2a);
 }
 
 .pad-touch {
   fill: var(--accent);
   fill-opacity: 0.85;
-  stroke: #fff;
-  stroke-width: 2;
-}
-
-.pad-label {
-  fill: var(--ink-soft);
-  font-size: 15px;
-  font-weight: 600;
-  text-anchor: middle;
-  pointer-events: none;
-}
-
-.pad-label-small {
-  font-size: 12px;
-}
-
-.pad-glyph {
-  fill: var(--ink-soft);
-  font-size: 17px;
-  font-weight: 600;
-  text-anchor: middle;
-  pointer-events: none;
+  stroke: #ffffff;
+  stroke-width: 2.5;
+  filter: drop-shadow(0 0 6px var(--accent));
 }
 
 .readouts {

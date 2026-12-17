@@ -24,6 +24,9 @@ const MIN_WRITE_GAP: Duration = Duration::from_millis(4);
 const REFRESH: Duration = Duration::from_secs(2);
 const TELEMETRY_GAP: Duration = Duration::from_millis(16);
 const EMULATION_RETRY: Duration = Duration::from_secs(5);
+/// A pad that sends nothing this long is gone: Windows keeps a switched-off Bluetooth pad
+/// listed, and reading it just times out.
+const SILENCE: Duration = Duration::from_secs(3);
 /// What mods set lapses this long after their last packet, as in DSX.
 const REMOTE_LAPSE: Duration = Duration::from_secs(60);
 
@@ -100,8 +103,8 @@ pub fn run(mut opened: Opened, mut ch: Channels, bus: Arc<BusSlot>) {
     let mut settings = ch.settings.borrow_and_update().clone();
     let mut emulation = Emulation { pad: None, state: EmulationState::Off, failed_at: None };
     emulation.reconcile(settings.emulation, &bus);
-    let haptics_unavailable = Haptics::unavailable(opened.kind, opened.transport);
-    let mut haptics = Haptics::default();
+    let haptics_unavailable = Haptics::unavailable(opened.kind);
+    let mut haptics = Haptics::new(opened.transport);
 
     let mut buf = [0u8; 128];
     let mut frame = Frame::default();
@@ -117,12 +120,14 @@ pub fn run(mut opened: Opened, mut ch: Channels, bus: Arc<BusSlot>) {
     let mut rate_window = Instant::now();
     let mut report_rate = 0u32;
     let mut emulation_error_logged = false;
+    let mut last_report = Instant::now();
 
     loop {
         // Read one report, if one comes.
         match opened.device.read_timeout(&mut buf, READ_TIMEOUT_MS) {
             Ok(0) => {}
             Ok(n) => {
+                last_report = Instant::now();
                 if let Some(next) = opened.driver.parse(&buf[..n]) {
                     let pressed_now = next.input.buttons.contains(Buttons::MUTE);
                     let pressed_before = frame.input.buttons.contains(Buttons::MUTE);
@@ -147,6 +152,11 @@ pub fn run(mut opened: Opened, mut ch: Channels, bus: Arc<BusSlot>) {
                 tracing::info!(%id, %err, "controller disconnected");
                 break;
             }
+        }
+
+        if last_report.elapsed() >= SILENCE {
+            tracing::info!(%id, "controller went silent; treating it as disconnected");
+            break;
         }
 
         // Settings and commands.
@@ -201,6 +211,19 @@ pub fn run(mut opened: Opened, mut ch: Channels, bus: Arc<BusSlot>) {
             audio_haptics: haptics.is_active().then(|| haptics.level()),
         });
         let feedback_state = state;
+
+        // Bluetooth haptics go out as soon as they are ready, between ordinary reports.
+        let mut lost = false;
+        for report in haptics.pending_reports() {
+            if let Err(err) = opened.device.write(&report) {
+                tracing::info!(%id, %err, "controller stopped taking haptics");
+                lost = true;
+                break;
+            }
+        }
+        if lost {
+            break;
+        }
 
         let changed = last_command.as_ref() != Some(&command);
         let since = last_write.elapsed();
