@@ -1,22 +1,32 @@
-//! A virtual wired DualSense, served over USB/IP and attached by usbip-win2. Games that
-//! support the DualSense natively see a pad on a cable; what they send it (triggers, lights,
-//! haptic audio) is carried to the real pad over Bluetooth.
+//! Virtual USB pads, served over USB/IP and attached by usbip-win2: an Xbox 360 pad, a
+//! DualShock 4, or a wired DualSense. To Windows and games each is a real USB device; what
+//! games send it comes back to the real pad.
 
 mod attach;
 mod dualsense;
+mod dualshock4;
 mod gadget;
+mod pad;
 mod protocol;
 mod server;
 #[cfg(test)]
 mod tests;
-mod wired;
+mod xbox360;
 
 use std::sync::{Arc, Mutex};
 
 use ringbuf::HeapProd;
 use tokio::sync::oneshot;
 
-pub use wired::{WiredPad, WiredState};
+pub use pad::{PadState, UsbipPad};
+
+/// Whether a controller is one of our own virtual pads (the DualShock 4 reports our address).
+pub fn is_own_virtual(id: &dp_protocol::controller::ControllerId) -> bool {
+    id == &dp_protocol::controller::ControllerId::from_mac(dualshock4::OWN_MAC)
+}
+
+/// Every virtual pad is alone on its own server, at this bus id.
+const BUSID: &str = "1-1";
 
 /// Whether usbip-win2 is installed.
 pub fn driver_state() -> dp_protocol::system::DriverState {

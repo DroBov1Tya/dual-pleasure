@@ -24,6 +24,10 @@ pub struct Candidate {
     pub kind: ControllerKind,
     pub transport: Transport,
     pub serial: Option<String>,
+    pub vendor: u16,
+    pub product: u16,
+    pub name: Option<String>,
+    pub manufacturer: Option<String>,
 }
 
 /// The controllers the system sees now.
@@ -31,12 +35,23 @@ pub fn candidates(api: &HidApi) -> Vec<Candidate> {
     api.device_list().filter_map(candidate).collect()
 }
 
+/// Microsoft's pads are read through XInput on Windows; elsewhere they are HID gamepads.
+const MICROSOFT: u16 = 0x045E;
+
 fn candidate(info: &DeviceInfo) -> Option<Candidate> {
-    let kind = kind_of(info.vendor_id(), info.product_id())?;
-    // The pads expose one gamepad collection; skip anything else they may list.
-    if info.usage_page() != 0 && !(info.usage_page() == 0x01 && info.usage() == 0x05) {
-        return None;
-    }
+    let gamepad_collection = info.usage_page() == 0x01 && matches!(info.usage(), 0x04 | 0x05);
+    let kind = match kind_of(info.vendor_id(), info.product_id()) {
+        Some(kind) => {
+            // The pads expose one gamepad collection; skip anything else they may list.
+            if info.usage_page() != 0 && !(info.usage_page() == 0x01 && info.usage() == 0x05) {
+                return None;
+            }
+            kind
+        }
+        // Any other joystick or gamepad, read through its descriptor.
+        None if gamepad_collection && !(cfg!(windows) && info.vendor_id() == MICROSOFT) => ControllerKind::Generic,
+        None => return None,
+    };
     let path = info.path().to_string_lossy().into_owned();
     let transport = match info.bus_type() {
         BusType::Bluetooth => Transport::Bluetooth,
@@ -44,8 +59,17 @@ fn candidate(info: &DeviceInfo) -> Option<Candidate> {
         _ if link::path_is_bluetooth(&path) => Transport::Bluetooth,
         _ => Transport::Usb,
     };
-    let serial = info.serial_number().filter(|s| !s.is_empty()).map(str::to_owned);
-    Some(Candidate { path, kind, transport, serial })
+    let text = |s: Option<&str>| s.map(str::trim).filter(|s| !s.is_empty()).map(str::to_owned);
+    Some(Candidate {
+        path,
+        kind,
+        transport,
+        serial: text(info.serial_number()),
+        vendor: info.vendor_id(),
+        product: info.product_id(),
+        name: text(info.product_string()),
+        manufacturer: text(info.manufacturer_string()),
+    })
 }
 
 #[cfg(test)]

@@ -114,7 +114,6 @@ impl Engine {
 
     pub fn system_status(&self) -> SystemStatus {
         SystemStatus {
-            vigem: self.shared.bus.status(),
             hidhide: self.shared.hidhide.status(),
             usbip: crate::emulation::usbip::driver_state(),
             remote_api_port: *self.shared.remote_port.lock().expect("remote port"),

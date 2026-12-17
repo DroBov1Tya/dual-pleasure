@@ -1,12 +1,10 @@
-//! Virtual pads: a physical controller mirrored as an Xbox 360 or DualShock 4 pad through
-//! ViGEmBus, so games that know only those see it, and what games send back to the mirror.
+//! Virtual pads: a physical controller shown to games as an Xbox 360 pad, a DualShock 4 or a
+//! wired DualSense. Each is a real USB device as far as Windows can tell, served by our own
+//! USB/IP server and attached by the usbip-win2 driver; no other driver is involved.
 
-mod bus;
+mod feedback;
 mod mapping;
-mod pad;
-mod slot;
 pub mod usbip;
 
-pub use bus::{Bus, BusError};
-pub use pad::{GameFeedback, VirtualPad};
-pub use slot::BusSlot;
+pub use feedback::GameFeedback;
+pub use mapping::{ds4_report, xbox_gamepad};

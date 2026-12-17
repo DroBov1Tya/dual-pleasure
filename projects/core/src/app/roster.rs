@@ -31,11 +31,13 @@ fn build(shared: &Shared) -> Vec<ControllerInfo> {
     let mut sessions = shared.sessions.lock().expect("sessions");
     sessions.retain(|s| !s.is_finished());
     let hidden = shared.hidden.lock().expect("hidden");
+    let problems = shared.hiding_problems.lock().expect("hiding problems");
     let mut list: Vec<ControllerInfo> = sessions
         .iter()
         .map(|s| {
             let mut info = s.info.borrow().clone();
             info.hidden = hidden.contains_key(&info.id);
+            info.hiding_problem = problems.get(&info.id).cloned();
             info
         })
         .collect();

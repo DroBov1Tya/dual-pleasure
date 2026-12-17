@@ -85,6 +85,11 @@ fn scan(
                 continue;
             }
         };
+        // Our own virtual DualShock 4: never mirror it again.
+        if crate::emulation::usbip::is_own_virtual(&opened.id) {
+            duplicates.insert(candidate.path.clone());
+            continue;
+        }
         let mut sessions = shared.sessions.lock().expect("sessions");
         // The same pad over both USB and Bluetooth, or our own virtual wired pad (it answers
         // with the real pad's address): keep the first.
@@ -94,7 +99,7 @@ fn scan(
         }
         let settings = shared.settings.controller(&opened.id);
         let hide = wants_hidden(&settings);
-        let handle = session::spawn(opened, settings, shared.bus.clone(), shared.runtime.clone());
+        let handle = session::spawn(opened, settings, shared.runtime.clone());
         started.push((handle.id.clone(), handle.path.clone(), hide));
         sessions.push(handle);
     }

@@ -5,6 +5,7 @@ mod catalog;
 mod driver;
 pub mod dualsense;
 mod dualshock4;
+mod generic;
 mod frame;
 mod link;
 pub mod xinput;

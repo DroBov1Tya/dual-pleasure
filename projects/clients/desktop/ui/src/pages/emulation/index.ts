@@ -4,31 +4,71 @@
 import { engine } from "../../api/engine";
 import { store } from "../../app/state";
 import type { ControllerInfo, EmulationTarget, TouchpadClick } from "../../api/types";
+import { clear, h } from "../../ui/dom";
 import { driverText } from "../../ui/format";
 import { choices, field, note, section, select, slider, toggleRow } from "../../ui/fields";
 
-export async function renderEmulation(el: HTMLElement, info: ControllerInfo): Promise<void> {
+const USBIP_URL = "https://github.com/vadimgrn/usbip-win2/releases";
+const HIDHIDE_URL = "https://github.com/nefarius/HidHide/releases";
+
+export async function renderEmulation(el: HTMLElement, info: ControllerInfo): Promise<() => void> {
   const [settings, status] = await Promise.all([store.loadSettings(info.id), engine.systemStatus()]);
   const edit = (f: () => void) => store.edit(info.id, f);
   const isDualSense = info.kind === "dual_sense" || info.kind === "dual_sense_edge";
-  const wiredNote = note(
-    `Needs the usbip-win2 driver (${driverText(status.usbip)}) and HidHide (${driverText(status.hidhide)}). The real controller is hidden from games automatically, so run the app as administrator. Connect the controller by Bluetooth. usbip-win2: https://github.com/vadimgrn/usbip-win2/releases`,
-    status.usbip.state === "ready" && status.hidhide.state === "ready" ? "info" : "warn",
-  );
-  wiredNote.hidden = settings.emulation !== "dual_sense";
 
-  if (status.vigem.state !== "ready") {
+  // The virtual controllers are USB devices our own code serves; usbip-win2 attaches them.
+  if (status.usbip.state !== "ready") {
     el.append(
       note(
-        status.vigem.state === "missing"
-          ? "ViGEmBus is not installed, so no virtual controller can be created. Install it from https://github.com/nefarius/ViGEmBus/releases and restart the app."
-          : `ViGEmBus is unavailable: ${status.vigem.state === "error" ? status.vigem.detail : "it needs Windows"}.`,
+        status.usbip.state === "unsupported"
+          ? "Virtual controllers are available on Windows only."
+          : `Virtual controllers need the usbip-win2 driver (${driverText(status.usbip)}). Install it from ${USBIP_URL} and restart the app.`,
         "warn",
       ),
     );
   }
 
+  // Why games might still see the real controller, live.
+  const problem = h("div");
+  const showProblem = () => {
+    clear(problem);
+    const c = store.controllers.find((x) => x.id === info.id);
+    if (c?.hiding_problem) {
+      problem.append(note(`Games also see the real controller, so input is doubled (for example the camera turns when L2 is pressed). ${c.hiding_problem}.`, "warn"));
+    }
+  };
+  showProblem();
+  const stopProblem = store.subscribe(showProblem);
+
+  const wiredNote = note(
+    "The controller must be connected by Bluetooth. On a cable, games already see the DualSense: choose No emulation.",
+  );
+  wiredNote.hidden = settings.emulation !== "dual_sense";
+
+  // Hiding is forced on while a virtual controller is active.
+  const hiding = h("div");
+  const drawHiding = () => {
+    clear(hiding);
+    const emulating = settings.emulation !== "off";
+    const hidhide = status.hidhide.state === "ready";
+    hiding.append(
+      toggleRow(
+        "Hide the real controller from games",
+        emulating || settings.hide_from_games,
+        (v) => edit(() => (settings.hide_from_games = v)),
+        !hidhide
+          ? `Needs HidHide (${driverText(status.hidhide)}): ${HIDHIDE_URL}`
+          : emulating
+            ? "Always on while a virtual controller is active, so games never see the controller twice. Needs the app to run as administrator."
+            : "Games will not see this controller. Needs the app to run as administrator.",
+        !hidhide || emulating,
+      ),
+    );
+  };
+  drawHiding();
+
   el.append(
+    problem,
     section(
       "What games see",
       choices<EmulationTarget>(
@@ -45,23 +85,16 @@ export async function renderEmulation(el: HTMLElement, info: ControllerInfo): Pr
                 },
               ]
             : []),
-          { value: "off", title: "No emulation", text: "For DualSense games on a cable: the game drives haptics and triggers itself." },
+          { value: "off", title: "No emulation", text: "Games read the controller directly. For DualSense games on a cable." },
         ],
         (v) => {
           edit(() => (settings.emulation = v));
           wiredNote.hidden = v !== "dual_sense";
+          drawHiding();
         },
       ),
       wiredNote,
-      toggleRow(
-        "Hide the real controller from games",
-        settings.hide_from_games,
-        (v) => edit(() => (settings.hide_from_games = v)),
-        status.hidhide.state === "ready"
-          ? "Games see only the virtual controller, so input is not doubled. Needs the app to run as administrator."
-          : "Needs HidHide: https://github.com/nefarius/HidHide/releases",
-        status.hidhide.state !== "ready",
-      ),
+      hiding,
     ),
     section(
       "Sticks and touchpad",
@@ -81,4 +114,5 @@ export async function renderEmulation(el: HTMLElement, info: ControllerInfo): Pr
       ),
     ),
   );
+  return stopProblem;
 }

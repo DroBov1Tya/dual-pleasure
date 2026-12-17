@@ -14,8 +14,6 @@ use super::protocol::DeviceInfo;
 use super::{HapticsTap, ToPad};
 
 
-pub const BUSID: &str = "1-1";
-
 pub struct VirtualDualSense {
     to_pad: mpsc::Sender<ToPad>,
     haptics: haptics::Haptics,
@@ -35,7 +33,7 @@ impl Gadget for VirtualDualSense {
     fn info(&self) -> DeviceInfo {
         DeviceInfo {
             path: "/sys/devices/dual-pleasure/usb1/1-1".into(),
-            busid: BUSID.into(),
+            busid: super::BUSID.into(),
             busnum: 1,
             devnum: 1,
             // High speed: the real pad's endpoint intervals are given in microframes.
