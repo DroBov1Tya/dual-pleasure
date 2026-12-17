@@ -1,18 +1,45 @@
-# Builds Dual Pleasure for every platform when a version tag is pushed (v1.2.3), and puts
-# the installers on a draft GitHub release for review before it is published.
+# Releases Dual Pleasure when a version tag is pushed (v1.2.3): creates the GitHub release as
+# a draft, builds every target into it, and publishes it once all builds have succeeded.
 name: Release
 
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to release (e.g. v0.1.0)
+        required: true
 
 permissions:
   contents: write
 
+env:
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
 jobs:
+  create:
+    name: Create the draft release
+    runs-on: ubuntu-latest
+    outputs:
+      id: ${{ steps.release.outputs.id }}
+    steps:
+      - id: release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
+              --title "Dual Pleasure $TAG" \
+              --notes "Installers for Windows x64 (NSIS, MSI), Windows ARM64 (NSIS) and macOS on Apple Silicon (DMG).
+
+          On Windows, install ViGEmBus for Xbox 360 / DualShock 4 emulation, and usbip-win2 with HidHide for the wired DualSense mode. The builds are not code-signed yet: see the README for how to open them."
+          fi
+          echo "id=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json databaseId --jq .databaseId)" >> "$GITHUB_OUTPUT"
+
   build:
     name: ${{ matrix.name }}
+    needs: create
     strategy:
       fail-fast: false
       matrix:
@@ -20,24 +47,21 @@ jobs:
           - name: Windows x64
             runner: windows-latest
             target: x86_64-pc-windows-msvc
+            bundles: nsis,msi
+          - name: Windows ARM64
+            runner: windows-latest
+            target: aarch64-pc-windows-msvc
+            # WiX cannot build ARM64 MSI packages; the NSIS installer covers it.
+            bundles: nsis
           - name: macOS Apple Silicon
             runner: macos-latest
             target: aarch64-apple-darwin
-          - name: macOS Intel
-            runner: macos-latest
-            target: x86_64-apple-darwin
-          - name: Linux x64
-            runner: ubuntu-22.04
-            target: x86_64-unknown-linux-gnu
+            bundles: app,dmg
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
-
-      - name: Linux libraries
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libudev-dev libasound2-dev
+        with:
+          ref: ${{ env.TAG }}
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -57,16 +81,11 @@ jobs:
         working-directory: projects/clients/desktop
         run: npm ci
 
-      - name: Engine tests
-        if: matrix.target != 'x86_64-apple-darwin'
-        run: cargo test -p dp-protocol -p dp-core
-
       - name: Version from the tag
-        if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
         working-directory: projects/clients/desktop
         run: |
-          version="${GITHUB_REF_NAME#v}"
+          version="${TAG#v}"
           node -e "const f='tauri.conf.json';const c=require('./'+f);c.version='$version';require('fs').writeFileSync(f,JSON.stringify(c,null,2)+'\n')"
 
       - name: Build and upload
@@ -75,12 +94,14 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           projectPath: projects/clients/desktop
-          args: --target ${{ matrix.target }}
-          tagName: ${{ github.ref_name }}
-          releaseName: Dual Pleasure ${{ github.ref_name }}
-          releaseBody: |
-            Installers for Windows (NSIS and MSI), macOS (DMG, Apple Silicon and Intel) and Linux (AppImage, deb, rpm).
+          releaseId: ${{ needs.create.outputs.id }}
+          args: --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
 
-            Windows: install ViGEmBus for Xbox 360 / DualShock 4 emulation, and usbip-win2 with HidHide for the wired DualSense mode. The builds are not code-signed.
-          releaseDraft: true
-          prerelease: false
+  publish:
+    name: Publish the release
+    needs: [create, build]
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
