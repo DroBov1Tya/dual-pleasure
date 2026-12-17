@@ -10,7 +10,6 @@ use tokio::task::JoinHandle;
 
 use super::xbox::XboxSlots;
 use crate::device::instance_id_from_path;
-use crate::emulation::BusSlot;
 use crate::platform::HidHide;
 use crate::session::{SessionCommand, SessionHandle};
 use crate::settings::Store;
@@ -21,10 +20,11 @@ pub struct Shared {
     pub settings: Store,
     /// In connection order; the remote API addresses them by index.
     pub sessions: Mutex<Vec<SessionHandle>>,
-    pub bus: Arc<BusSlot>,
     pub hidhide: HidHide,
     /// Controllers we hid from games, by the instance id HidHide knows them by.
     pub hidden: Mutex<HashMap<ControllerId, String>>,
+    /// Controllers that should be hidden but could not be, and why.
+    pub hiding_problems: Mutex<HashMap<ControllerId, String>>,
     pub xbox: Mutex<XboxSlots>,
     pub controllers: watch::Sender<Vec<ControllerInfo>>,
     pub remote_port: Mutex<Option<u16>>,
@@ -37,9 +37,9 @@ impl Shared {
             runtime,
             settings,
             sessions: Mutex::new(Vec::new()),
-            bus: Arc::new(BusSlot::default()),
             hidhide: HidHide::detect(),
             hidden: Mutex::new(HashMap::new()),
+            hiding_problems: Mutex::new(HashMap::new()),
             xbox: Mutex::new(XboxSlots::default()),
             controllers: watch::channel(Vec::new()).0,
             remote_port: Mutex::new(None),
@@ -70,12 +70,26 @@ impl Shared {
 
     /// Hides or shows a controller to games, when HidHide is there.
     pub async fn apply_hiding(self: &Arc<Self>, id: ControllerId, path: String, hide: bool) {
+        let problem = |why: Option<String>| {
+            let mut problems = self.hiding_problems.lock().expect("hiding problems");
+            match why {
+                Some(why) => problems.insert(id.clone(), why),
+                None => problems.remove(&id),
+            };
+        };
+        if !cfg!(windows) {
+            return;
+        }
         if !self.hidhide.is_available() {
+            problem(hide.then(|| "HidHide is not installed, so games also see the real controller".to_string()));
             return;
         }
         let instance = instance_id_from_path(&path);
         let was_hidden = self.hidden.lock().expect("hidden").contains_key(&id);
         if was_hidden == hide {
+            if !hide {
+                problem(None);
+            }
             return;
         }
         let shared = self.clone();
@@ -86,6 +100,7 @@ impl Shared {
         .await;
         match result {
             Ok(Ok(())) => {
+                problem(None);
                 let mut hidden = self.hidden.lock().expect("hidden");
                 if hide {
                     hidden.insert(id, instance);
@@ -93,7 +108,12 @@ impl Shared {
                     hidden.remove(&id);
                 }
             }
-            Ok(Err(err)) => tracing::warn!(%err, %id, "could not change hiding"),
+            Ok(Err(err)) => {
+                tracing::warn!(%err, %id, "could not change hiding");
+                if hide {
+                    problem(Some(format!("HidHide refused to hide the controller (run the app as administrator): {err:#}")));
+                }
+            }
             Err(err) => tracing::warn!(%err, "hiding task failed"),
         }
     }
@@ -113,8 +133,9 @@ impl Shared {
     }
 }
 
-/// Whether a controller should be hidden from games: when asked, and always when a virtual
-/// wired DualSense stands in for it, or games would see the pad twice.
+/// Whether a controller should be hidden from games: when asked, and always while a virtual
+/// pad stands in for it. Otherwise games see both and read the real pad through DirectInput,
+/// where its trigger axes land on the right stick (the camera spins when L2 is touched).
 pub fn wants_hidden(settings: &ControllerSettings) -> bool {
-    settings.hide_from_games || settings.emulation == EmulationTarget::DualSense
+    settings.hide_from_games || settings.emulation != EmulationTarget::Off
 }

@@ -104,6 +104,7 @@ function fillSummary(el: HTMLElement, c: ControllerInfo): void {
   if (e.state === "active") pills.push(pill("layers", `As ${targetName[e.detail]}`, "positive"));
   if (e.state === "starting") pills.push(pill("layers", `${targetName[e.detail]}, connecting`));
   if (e.state === "failed") pills.push(pill("alert", "Emulation off: see Emulation", "warning"));
+  if (c.hiding_problem) pills.push(pill("alert", "Games see this controller twice", "warning"));
   if (c.player !== null) pills.push(pill("gamepad", `Player ${c.player + 1}`));
 
   const actions: [IconName, string, () => void][] = [["vibrate", "Rumble", () => void engine.testRumble(c.id, 220, 220, 700).catch(() => {})]];

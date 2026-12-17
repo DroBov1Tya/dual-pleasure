@@ -1,6 +1,5 @@
 //! The loop of one controller's thread.
 
-use std::sync::Arc;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
@@ -14,9 +13,7 @@ use tokio::sync::watch;
 use super::command::{RemotePatch, SessionCommand};
 use super::feedback::{self, RemoteState};
 use super::emulation::Emulation;
-use crate::device::dualsense::wired::usb_input_from_bluetooth;
 use crate::device::{Command, Frame, Opened};
-use crate::emulation::BusSlot;
 use crate::emulation::usbip::ToPad;
 use crate::haptics::Haptics;
 
@@ -49,6 +46,7 @@ pub fn initial_info(opened: &Opened) -> ControllerInfo {
         emulation: EmulationState::Off,
         player: None,
         hidden: false,
+        hiding_problem: None,
         haptics: HapticsState::Off,
     }
 }
@@ -59,13 +57,13 @@ struct TimedRumble {
     until: Instant,
 }
 
-pub fn run(mut opened: Opened, mut ch: Channels, bus: Arc<BusSlot>, runtime: Handle) {
+pub fn run(mut opened: Opened, mut ch: Channels, runtime: Handle) {
     let id = opened.id.clone();
     tracing::info!(%id, kind = ?opened.kind, transport = ?opened.transport, "controller connected");
     let started = Instant::now();
     let mut settings = ch.settings.borrow_and_update().clone();
     let mut emulation = Emulation::new(opened.kind, opened.transport, runtime);
-    emulation.reconcile(settings.emulation, &bus);
+    emulation.reconcile(settings.emulation);
     // Once a game writes to the virtual wired pad, the pad's output is the game's.
     let mut game_owns_output = false;
     let haptics_unavailable = Haptics::unavailable(opened.kind);
@@ -84,7 +82,6 @@ pub fn run(mut opened: Opened, mut ch: Channels, bus: Arc<BusSlot>, runtime: Han
     let mut reports = 0u32;
     let mut rate_window = Instant::now();
     let mut report_rate = 0u32;
-    let mut emulation_error_logged = false;
     let mut last_report = Instant::now();
 
     loop {
@@ -93,11 +90,6 @@ pub fn run(mut opened: Opened, mut ch: Channels, bus: Arc<BusSlot>, runtime: Han
             Ok(0) => {}
             Ok(n) => {
                 last_report = Instant::now();
-                if let Some(wired) = emulation.wired()
-                    && let Some(usb) = usb_input_from_bluetooth(&buf[..n])
-                {
-                    wired.send_input(&usb);
-                }
                 if let Some(next) = opened.driver.parse(&buf[..n]) {
                     let pressed_now = next.input.buttons.contains(Buttons::MUTE);
                     let pressed_before = frame.input.buttons.contains(Buttons::MUTE);
@@ -106,16 +98,7 @@ pub fn run(mut opened: Opened, mut ch: Channels, bus: Arc<BusSlot>, runtime: Han
                     }
                     frame = next;
                     reports += 1;
-                    if let Some(pad) = emulation.pad_mut() {
-                        match pad.submit(&frame.input, &settings, frame.battery) {
-                            Ok(()) => emulation_error_logged = false,
-                            Err(err) if !emulation_error_logged => {
-                                tracing::warn!(%id, %err, "virtual pad refused a report");
-                                emulation_error_logged = true;
-                            }
-                            Err(_) => {}
-                        }
-                    }
+                    emulation.submit(&frame.input, frame.battery, &buf[..n], &settings);
                 }
             }
             Err(err) => {
@@ -157,14 +140,14 @@ pub fn run(mut opened: Opened, mut ch: Channels, bus: Arc<BusSlot>, runtime: Han
             remote = RemoteState::default();
             remote_at = None;
         }
-        emulation.reconcile(settings.emulation, &bus);
-        let game_haptics = emulation.wired().map(|w| w.tap());
+        emulation.reconcile(settings.emulation);
+        let game_haptics = emulation.pad().and_then(|p| p.tap());
         haptics.reconcile(&settings.haptics, haptics_unavailable, game_haptics.as_ref());
 
         // What games asked of the virtual wired pad.
         let mut lost = false;
-        if let Some(wired) = emulation.wired() {
-            for request in wired.requests() {
+        if let Some(requests) = emulation.pad().and_then(|p| p.requests()) {
+            for request in requests {
                 match request {
                     ToPad::Output(report) => {
                         if let Some(bt) = opened.driver.forward_wired_output(&report) {
@@ -201,8 +184,8 @@ pub fn run(mut opened: Opened, mut ch: Channels, bus: Arc<BusSlot>, runtime: Han
             .flatten()
             .filter(|t| t.until > now)
             .fold(Rumble::OFF, |acc, t| acc.max(t.rumble));
-        let player = emulation.pad_mut().and_then(|p| p.player());
-        let game = emulation.pad().map(|p| p.feedback()).unwrap_or_default();
+        let game = emulation.game_feedback();
+        let player = game.player;
         let (command, state) = feedback::compose(&feedback::Inputs {
             settings: &settings,
             game,

@@ -38,6 +38,7 @@ export interface ControllerInfo {
   emulation: EmulationState;
   player: number | null;
   hidden: boolean;
+  hiding_problem: string | null;
   haptics: HapticsState;
 }
 
@@ -157,7 +158,6 @@ export type DriverState =
   | { state: "error"; detail: string };
 
 export interface SystemStatus {
-  vigem: DriverState;
   hidhide: DriverState;
   usbip: DriverState;
   remote_api_port: number | null;

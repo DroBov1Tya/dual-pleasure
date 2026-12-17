@@ -15,6 +15,9 @@ pub struct ControllerInfo {
     pub player: Option<u32>,
     /// Whether the physical device is hidden from games through HidHide.
     pub hidden: bool,
+    /// Why the pad could not be hidden when it should be: games then see it twice.
+    #[serde(default)]
+    pub hiding_problem: Option<String>,
     pub haptics: HapticsState,
 }
 
@@ -44,7 +47,7 @@ pub enum EmulationState {
     /// Being set up (the virtual wired DualSense takes a moment to attach).
     Starting(EmulationTarget),
     Active(EmulationTarget),
-    /// Wanted but impossible, with the reason (usually: ViGEmBus is not installed).
+    /// Wanted but impossible, with the reason (usually: usbip-win2 is not installed).
     Failed(String),
 }
 

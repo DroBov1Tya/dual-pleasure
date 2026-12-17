@@ -6,7 +6,6 @@ mod emulation;
 mod feedback;
 mod runner;
 
-use std::sync::Arc;
 use std::sync::mpsc;
 
 use dp_protocol::controller::{ControllerId, ControllerInfo, Telemetry};
@@ -15,7 +14,6 @@ use tokio::runtime::Handle;
 use tokio::sync::watch;
 
 use crate::device::Opened;
-use crate::emulation::BusSlot;
 
 pub use command::{RemotePatch, SessionCommand};
 
@@ -36,7 +34,7 @@ impl SessionHandle {
     }
 }
 
-pub fn spawn(opened: Opened, settings: ControllerSettings, bus: Arc<BusSlot>, runtime: Handle) -> SessionHandle {
+pub fn spawn(opened: Opened, settings: ControllerSettings, runtime: Handle) -> SessionHandle {
     let id = opened.id.clone();
     let path = opened.path.clone();
     let (settings_tx, settings_rx) = watch::channel(settings);
@@ -53,7 +51,7 @@ pub fn spawn(opened: Opened, settings: ControllerSettings, bus: Arc<BusSlot>, ru
     };
     std::thread::Builder::new()
         .name(name)
-        .spawn(move || runner::run(opened, channels, bus, runtime))
+        .spawn(move || runner::run(opened, channels, runtime))
         .expect("spawning a controller thread");
 
     SessionHandle {

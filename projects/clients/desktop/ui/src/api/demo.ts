@@ -15,6 +15,7 @@ const info: ControllerInfo = {
   emulation: { state: "active", detail: "xbox360" },
   player: 0,
   hidden: false,
+  hiding_problem: null,
   haptics: { state: "active", detail: "Speakers (DualSense Wireless Controller)" },
 };
 
@@ -82,7 +83,6 @@ export const demo = {
     app = structuredClone(s);
   },
   systemStatus: async (): Promise<SystemStatus> => ({
-    vigem: { state: "ready" },
     hidhide: { state: "missing" },
     usbip: { state: "ready" },
     remote_api_port: app.remote_api.enabled ? app.remote_api.port : null,

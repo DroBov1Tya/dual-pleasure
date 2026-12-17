@@ -116,10 +116,7 @@ async fn urbs<G: Gadget>(stream: TcpStream, gadget: &mut G, mut input: watch::Re
     let (read, write) = stream.into_split();
     let replies = spawn_writer(write);
     let mut incoming = spawn_reader(read);
-    // Interrupt IN transfers waiting for the next input report.
-    let mut pending_in: VecDeque<Submit> = VecDeque::new();
-    // When each isochronous endpoint's queued audio finishes playing.
-    let mut iso_clock: [Option<Instant>; 16] = [None; 16];
+    let mut queues = Queues::default();
     input.mark_unchanged();
 
     loop {
@@ -129,14 +126,12 @@ async fn urbs<G: Gadget>(stream: TcpStream, gadget: &mut G, mut input: watch::Re
                 let (command, body) = next?;
                 match command {
                     Command::Submit(cmd) => {
-                        submit(gadget, cmd, body, &replies, &mut pending_in, &mut iso_clock, &input);
+                        submit(gadget, cmd, body, &replies, &mut queues, &input);
                     }
                     Command::Unlink { seqnum, devid, direction, endpoint, unlink_seqnum } => {
-                        let before = pending_in.len();
-                        pending_in.retain(|p| p.seqnum != unlink_seqnum);
                         // A transfer still waiting is cancelled and never completes; one
                         // already completed is reported as done.
-                        let status = if pending_in.len() < before { ECONNRESET } else { 0 };
+                        let status = if queues.cancel(unlink_seqnum) { ECONNRESET } else { 0 };
                         let _ = replies.send(encode_ret_unlink(seqnum, devid, direction, endpoint, status));
                     }
                     Command::Unknown(code) => bail!("unknown URB command {code}"),
@@ -147,11 +142,32 @@ async fn urbs<G: Gadget>(stream: TcpStream, gadget: &mut G, mut input: watch::Re
                     bail!("the real controller is gone");
                 }
                 let report = input.borrow_and_update().clone();
-                if let Some(cmd) = pending_in.pop_front() {
+                if let Some(cmd) = queues.pending_in.pop_front() {
                     complete_in(&cmd, &report, &replies);
                 }
             }
         }
+    }
+}
+
+/// Transfers the server holds on to.
+#[derive(Default)]
+struct Queues {
+    /// Interrupt IN transfers waiting for the next input report.
+    pending_in: VecDeque<Submit>,
+    /// Transfers on endpoints that never answer, kept until the host cancels them.
+    idle_in: Vec<Submit>,
+    /// When each isochronous endpoint's queued audio finishes playing.
+    iso_clock: [Option<Instant>; 16],
+}
+
+impl Queues {
+    /// Drops a waiting transfer; `true` when there was one.
+    fn cancel(&mut self, seqnum: u32) -> bool {
+        let before = self.pending_in.len() + self.idle_in.len();
+        self.pending_in.retain(|p| p.seqnum != seqnum);
+        self.idle_in.retain(|p| p.seqnum != seqnum);
+        self.pending_in.len() + self.idle_in.len() < before
     }
 }
 
@@ -160,10 +176,10 @@ fn submit<G: Gadget>(
     cmd: Submit,
     body: Vec<u8>,
     replies: &mpsc::UnboundedSender<Vec<u8>>,
-    pending_in: &mut VecDeque<Submit>,
-    iso_clock: &mut [Option<Instant>; 16],
+    queues: &mut Queues,
     input: &watch::Receiver<Vec<u8>>,
 ) {
+    let Queues { pending_in, idle_in, iso_clock } = queues;
     let send = |ret: RetSubmit| {
         let _ = replies.send(encode_ret_submit(&cmd, &ret));
     };
@@ -245,7 +261,10 @@ fn submit<G: Gadget>(
                 let _ = replies.send(encode_ret_submit(&cmd, &ret));
             });
         }
-        (Direction::In, None) if cmd.endpoint == gadget.input_endpoint() => {
+        // Other interrupt IN endpoints (an Xbox 360 pad's headset, for one) never have
+        // anything to say: their transfers wait, as on a real pad with nothing plugged in.
+        (Direction::In, None) if cmd.endpoint != gadget.input_endpoint() => idle_in.push(cmd),
+        (Direction::In, None) => {
             // Answer at once with a fresh report, or wait for the next one.
             if input.has_changed().unwrap_or(false) {
                 let report = input.borrow().clone();
@@ -254,7 +273,6 @@ fn submit<G: Gadget>(
                 pending_in.push_back(cmd);
             }
         }
-        _ => send(RetSubmit { status: EPIPE, ..RetSubmit::default() }),
     }
 }
 
