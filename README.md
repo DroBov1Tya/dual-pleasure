@@ -1,107 +1,122 @@
-# Dual Pleasure
+<div align="center">
+  <img src="projects/clients/desktop/icons/128x128.png" width="84" alt="">
+  <h1>Dual Pleasure</h1>
+  <p><strong>Tune the feel of your controller. See every input it sends.</strong></p>
+  <p>Adaptive triggers, haptics and live input diagnostics in a Rust and Tauri desktop app.</p>
+  <p>
+    <a href="https://github.com/DroBov1Tya/dual-pleasure/releases">Releases</a> &nbsp;·&nbsp;
+    <a href="#quick-start">Quick start</a> &nbsp;·&nbsp;
+    <a href="#windows-emulation">Windows emulation</a> &nbsp;·&nbsp;
+    <a href="#mod-api">Mod API</a> &nbsp;·&nbsp;
+    <a href="#build-from-source">Build from source</a>
+  </p>
+  <a href="https://github.com/DroBov1Tya/dual-pleasure/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/DroBov1Tya/dual-pleasure/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-4263eb"></a>
+</div>
 
-**Full PlayStation and Xbox controller support for your computer**: adaptive triggers, haptics,
-lights, rumble and controller emulation, in a native Rust + Tauri desktop app.
+<br>
 
-[![CI](https://github.com/DroBov1Tya/dual-pleasure/actions/workflows/ci.yml/badge.svg)](https://github.com/DroBov1Tya/dual-pleasure/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/DroBov1Tya/dual-pleasure?include_prereleases&sort=semver)](https://github.com/DroBov1Tya/dual-pleasure/releases)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![DualSense input monitor showing stick positions, trigger travel, touch, motion and feedback](docs/screenshots/controller.png)](docs/screenshots/controller.png)
 
-## Features
+<p align="center"><sub>Actual app screens captured in browser demo mode with simulated controller data. Click any screenshot to enlarge.</sub></p>
 
-- **Controllers:** DualSense, DualSense Edge, DualShock 4 (USB and Bluetooth), and Xbox pads
-  through XInput. **Any other gamepad**, even an unbranded one, is read through its HID
-  descriptor: sticks are told from triggers by where they rest, and buttons follow the
-  standard pad layout. Pads are found as they connect, and each keeps its own profile.
-- **Details for every pad:** name, vendor and product ID, serial number, firmware, device path,
-  connected time, report rate and virtual device port, with copy buttons.
-- **Live controller view:**
-  - a realistic drawing that lights up held buttons, moving sticks, trigger travel and touches;
-  - gyro and accelerometer traces;
-  - battery, report rate, and what the pad is receiving.
-- **Adaptive triggers:** every DualSense mode (resistance, weapon, vibration, bow, galloping,
-  machine gun, slopes, per-zone, raw), with presets. Triggers can also buzz with game rumble.
-- **Rumble:** 0–200% of what the game asks, with the improved DualSense emulation on firmware
-  2.24 and later.
-- **Haptics from sound (Windows):** the low end of what the PC plays drives the DualSense
-  actuators, over USB and Bluetooth.
-- **Emulation (Windows):**
+## Find your controller
 
-  | Mode | Games see | Use it for |
-  |---|---|---|
-  | Xbox 360 | A wired Xbox 360 pad | Almost every PC game |
-  | DualShock 4 | A DS4 with gyro and touchpad | Games and Steam with PlayStation support |
-  | Wired DualSense | A DualSense on a cable (USB/IP) | DualSense games over Bluetooth, with haptics and triggers |
-  | Off | The real pad | DualSense games on a cable |
+<table>
+<tr>
+  <td align="center" width="25%"><img src="projects/clients/desktop/ui/public/controllers/dualsense.png" width="176" alt=""><br><strong>DualSense</strong><br><sub>USB · Bluetooth</sub></td>
+  <td align="center" width="25%"><img src="projects/clients/desktop/ui/public/controllers/edge.png" width="176" alt=""><br><strong>DualSense Edge</strong><br><sub>USB · Bluetooth</sub></td>
+  <td align="center" width="25%"><img src="projects/clients/desktop/ui/public/controllers/ds4.png" width="176" alt=""><br><strong>DualShock 4</strong><br><sub>USB · Bluetooth</sub></td>
+  <td align="center" width="25%"><img src="projects/clients/desktop/ui/public/controllers/xbox.png" width="176" alt=""><br><strong>Xbox</strong><br><sub>Windows · XInput</sub></td>
+</tr>
+</table>
 
-  Every virtual pad is a real USB device to Windows, served by the app's own USB/IP server and
-  attached by usbip-win2. No ViGEmBus is needed. While a virtual pad is active, the real pad is
-  hidden from games, so input is never doubled.
-
-- **Lights:**
-  - light bar colour, brightness and effects (steady, breathing, rainbow, battery level);
-  - player LEDs: player number, battery level, custom pattern or off;
-  - mute LED behaviour.
-- **Mod API:** UDP on `127.0.0.1:6969`. Mods written for DualSenseX work too.
-- **Dark and light themes,** with colours checked against WCAG 2.1 AA.
-
-| | Windows | macOS | Linux |
-|---|:---:|:---:|:---:|
-| Input, lights, triggers, rumble, mod API | ✓ | ✓ | ✓ |
-| Emulation, haptics from sound, HidHide, XInput | ✓ | – | – |
-
-## Install
-
-Download from [Releases](https://github.com/DroBov1Tya/dual-pleasure/releases):
-
-- **Windows x64:** NSIS installer or MSI.
-- **Windows ARM64:** NSIS installer.
-- **macOS Apple Silicon:** DMG.
-
-Linux and macOS Intel build from source.
-
-The builds are not code-signed yet:
-
-- **Windows:** SmartScreen may warn. Choose *More info → Run anyway*.
-- **macOS:** right-click the app → *Open*, or run:
-
-  ```bash
-  xattr -dr com.apple.quarantine "/Applications/Dual Pleasure.app"
-  ```
-
-**Windows drivers for emulation:**
-
-- [usbip-win2](https://github.com/vadimgrn/usbip-win2/releases) attaches the virtual pads.
-- [HidHide](https://github.com/nefarius/HidHide/releases) hides the real pad from games while a
-  virtual pad stands in, so input is not doubled. Run the app as administrator to use it.
-
-**Linux** needs hidraw access, for example with a udev rule:
-
-```
-KERNEL=="hidraw*", KERNELS=="*054C:*", MODE="0660", TAG+="uaccess"
-```
+Other USB and Bluetooth gamepads can work through generic HID. Connect with the sticks and triggers at rest so the app can tell the axes apart. Each controller keeps its own settings.
 
 ## Quick start
 
-1. Connect the pad by USB, or pair it over Bluetooth. For a DualSense, hold *PS + Create* until
-   the light bar blinks.
-2. Open Dual Pleasure. The pad appears in the sidebar.
-3. Press buttons to check them, and click **Rumble** to test the motors.
-4. On Windows, choose what games should see under **Emulation**.
+1. Open a build from [Releases](https://github.com/DroBov1Tya/dual-pleasure/releases) or [build from source](#build-from-source).
+2. Connect over USB or pair over Bluetooth. Hold **PS + Create** on a DualSense until the light bar blinks to enter pairing mode.
+3. Select the controller. Move both sticks, press the triggers and choose **Test rumble**. Open **Details** for firmware, device IDs and the connection path.
+4. For supported DualSense speaker effects, select **Native USB**. Choose **No emulation** to keep app feedback with direct input. For XInput games on Windows, [set up Xbox 360 output](#windows-emulation) before launching the game.
 
-Closing the window keeps the app in the tray, so controllers keep working.
+| Platform | Controller input and feedback | Virtual controllers | Audio haptics |
+| --- | :---: | :---: | :---: |
+| Windows | ✓ | ✓ | ✓ |
+| macOS | ✓ | — | — |
+| Linux | ✓ | — | — |
 
-**If something does not work:**
+<details>
+<summary><strong>Installers and Linux device permissions</strong></summary>
 
-- **Double input or the camera turning on L2:** the game also sees the real pad. Install
-  HidHide and run as administrator; the Emulation tab says what went wrong.
-- **No haptics from sound:** play Windows audio on speakers or headphones, not on the
-  controller.
-- **Bluetooth stutter:** use a Bluetooth 5 adapter on a USB 2.0 port.
+The release workflow targets Windows x64 (NSIS and MSI), Windows ARM64 (NSIS) and Apple Silicon (DMG). Linux and Intel Mac users can build from source. Builds are unsigned.
+
+On Linux, grant your user access to the controller's hidraw device. An example udev rule for Sony devices follows.
+
+```udev
+KERNEL=="hidraw*", KERNELS=="*054C:*", MODE="0660", TAG+="uaccess"
+```
+
+</details>
+
+## Adjust the feel
+
+| Adaptive triggers | Lighting |
+| --- | --- |
+| [![L2 with progressive resistance and R2 with a short break point](docs/screenshots/triggers.png)](docs/screenshots/triggers.png) | [![DualSense Edge light bar and player indicators in the light theme](docs/screenshots/lighting.png)](docs/screenshots/lighting.png) |
+| Try a rising pedal on L2 and a short break point on R2. The ten bars follow the trigger from rest to full travel. | Preview the light bar, set a custom player LED pattern or let the colour follow the battery. |
+
+**Vibration** scales game rumble from 0 to 200%. On DualSense, you can route the large and small motors to L2 and R2. On Windows, **Audio haptics** turns low frequencies from speakers or headphones into DualSense feedback over USB or Bluetooth.
+
+### Impact Focus
+
+A long engine drone can mask a short collision. On Windows, open **Vibration**, enable **Haptics from sound** and switch on **Impact Focus**. The Rust audio filter reduces sustained bass while preserving sudden hits and their left/right balance. Toggle it during play to compare.
+
+[![Impact Focus with captured bass in grey and filtered output in blue](docs/screenshots/impact.png)](docs/screenshots/impact.png)
+
+The graph compares the captured bass with the filtered signal before the strength slider. This works over USB and Bluetooth on DualSense and DualSense Edge. Native game haptics bypass the filter. Impact Focus starts off and requires no game-specific settings.
+
+## Windows emulation
+
+### Native USB speaker effects
+
+Connect a DualSense or DualSense Edge by USB and select **Emulation → Native USB** before starting the game. Keep your speakers or headphones as the Windows default output and leave the controller audio device enabled. Enable controller speaker effects in the game if it has a switch.
+
+[![Native USB mode in the Emulation tab](docs/screenshots/native-usb.png)](docs/screenshots/native-usb.png)
+
+[Supported Windows games](https://www.playstation.com/en-us/support/playstation-gaming-on-pc/) decide which effects to send to the controller. Dual Pleasure stops capturing audio, removes its own HidHide rule for this pad and leaves feedback to the game. Your saved settings return when you switch back. This mode needs no virtual controller driver and cannot add speaker cues to an Xbox-only game.
+
+### Virtual controllers
+
+Install [usbip-win2](https://github.com/vadimgrn/usbip-win2/releases) to attach a virtual USB device and [HidHide](https://github.com/nefarius/HidHide/releases) to keep games from also reading the physical pad. Start Dual Pleasure with administrator rights for HidHide. No ViGEmBus installation is required.
+
+| Choose | When to use it |
+| --- | --- |
+| **Xbox 360** | A Windows game expects XInput. Start here for Elden Ring with a USB DualSense. |
+| **DualShock 4** | The game accepts PlayStation input, including gyro and touchpad. |
+| **Wired DualSense** | You are using Bluetooth and the game expects a USB DualSense for haptics and adaptive triggers. |
+| **Native USB** | A supported game controls the real DualSense speaker, triggers, lights and haptics. |
+| **No emulation** | The game reads the physical pad directly while the app controls feedback. Leave manual hiding off. |
+
+[![Emulation targets, physical controller hiding and stick dead zones](docs/screenshots/emulation.png)](docs/screenshots/emulation.png)
+
+## When L2 moves the camera
+
+With **Xbox 360** running, check **Controller → Physical device** for **Hidden**. Resolve any HidHide warning under **Emulation** and restart the game. Then open **Diagnostics**, leave the right stick alone and squeeze L2 slowly to the stop and back.
+
+[![Diagnostics showing L2 and LT moving together while the virtual right stick stays at zero](docs/screenshots/diagnostics.png)](docs/screenshots/diagnostics.png)
+
+| Reading | What to check |
+| --- | --- |
+| Physical X and Y near 127–128, both Xbox peaks at 0 | The app sent a centred right stick throughout the pull. Check whether the game also reads a physical controller or another remapper. |
+| Physical axes move and Xbox peaks rise | Repeat with the stick untouched. Adjust the right dead zone only if the physical stick drifts. |
+| Physical axes stay centred but Xbox peaks rise | Repeat and capture the readings, controller model and connection type in an [issue](https://github.com/DroBov1Tya/dual-pleasure/issues). |
+
+Peaks include reports between screen refreshes. They stay visible until the next pull. Diagnostics reads the outgoing XUSB report before Windows and the game process it.
 
 ## Mod API
 
-One JSON object per UDP datagram; every datagram gets a JSON reply. What a mod sets expires 60 s
+Send one JSON object per UDP datagram to `127.0.0.1:6969` when the mod API is enabled. Each datagram gets a JSON reply. What a mod sets expires 60 s
 after its last packet.
 
 ```json
@@ -126,15 +141,13 @@ trigger update (modes 0–26), RGB, mic LED, player LED, reset and rumble.
 
 ## Build from source
 
-You need:
-
-- Rust 1.88 or later and Node.js 20 or later;
-- on Linux, these packages: `libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
+- Use stable Rust and Node.js 22.12 or later.
+- On Linux install `libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
   libudev-dev libasound2-dev`.
 
 ```bash
 cd projects/clients/desktop
-npm install
+npm ci
 npm run tauri dev      # run
 npm run tauri build    # installers for this platform
 npm run dev            # the UI in a browser with a demo pad (?kind=xbox / dual_shock4)
@@ -154,8 +167,7 @@ projects/core            the engine
 projects/clients/desktop Tauri app: Rust commands, plus a TypeScript UI
 ```
 
-Dependencies point one way: `desktop → core → protocol`. The UI draws and asks; the engine
-decides.
+The desktop client calls the Rust engine through Tauri commands. The engine owns HID parsing, stick mapping, trigger encoding, diagnostics and the USB/IP server.
 
 ## Development
 
@@ -165,7 +177,7 @@ decides.
 - `main` only receives squash merges of `dev`.
 - Releases are cut by pushing a `v*` tag on `main`. GitHub Actions then builds Windows x64 and
   ARM64 and macOS Apple Silicon, and publishes the release.
-- CI tests every push on Windows, macOS and Linux.
+- CI tests pull requests and pushes to main on Windows, macOS and Linux.
 
 ## Credits and license
 

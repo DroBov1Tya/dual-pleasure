@@ -3,7 +3,7 @@
 
 use std::time::{Duration, Instant};
 
-use dp_protocol::controller::{Battery, ControllerKind, EmulationState, Transport};
+use dp_protocol::controller::{Battery, ControllerKind, EmulationState, Transport, XboxTrace};
 use dp_protocol::input::InputState;
 use dp_protocol::settings::{ControllerSettings, EmulationTarget};
 use tokio::runtime::Handle;
@@ -26,6 +26,7 @@ pub struct Emulation {
     retry_at: Option<Instant>,
     started: Instant,
     frame: u8,
+    pub xbox: Option<XboxTrace>,
 }
 
 impl Emulation {
@@ -40,6 +41,7 @@ impl Emulation {
             retry_at: None,
             started: Instant::now(),
             frame: 0,
+            xbox: None,
         }
     }
 
@@ -70,7 +72,13 @@ impl Emulation {
     pub fn submit(&mut self, input: &InputState, battery: Option<Battery>, raw: &[u8], settings: &ControllerSettings) {
         let Some(pad) = &self.pad else { return };
         match self.current {
-            EmulationTarget::Xbox360 => pad.send_input(&xbox_gamepad(input, settings).to_report()),
+            EmulationTarget::Xbox360 => {
+                let report = xbox_gamepad(input, settings).to_report();
+                pad.send_input(&report);
+                if matches!(self.state, EmulationState::Active(_)) {
+                    record_xbox(self.xbox.get_or_insert_default(), &report);
+                }
+            }
             EmulationTarget::DualShock4 => {
                 self.frame = self.frame.wrapping_add(1);
                 let micros = self.started.elapsed().as_micros() as u64;
@@ -85,7 +93,7 @@ impl Emulation {
                     pad.send_input(&usb);
                 }
             }
-            EmulationTarget::Off => {}
+            EmulationTarget::Off | EmulationTarget::NativeUsb => {}
         }
     }
 
@@ -98,10 +106,19 @@ impl Emulation {
                 return;
             }
         }
+        self.xbox = None;
         self.pad = None;
         self.current = wanted;
         self.retry_at = None;
         let started = match wanted {
+            EmulationTarget::NativeUsb => {
+                self.state = if self.transport == Transport::Usb && self.kind.has_adaptive_triggers() {
+                    EmulationState::Native
+                } else {
+                    EmulationState::Failed("Connect a DualSense or DualSense Edge by USB for native speaker effects.".into())
+                };
+                return;
+            }
             EmulationTarget::Off => {
                 self.state = EmulationState::Off;
                 return;
@@ -143,10 +160,62 @@ impl Emulation {
             PadState::Attaching => {}
             PadState::Attached(_) => self.state = EmulationState::Active(self.current),
             PadState::Failed(why) => {
+                self.xbox = None;
                 self.pad = None;
                 self.retry_at = Some(Instant::now() + RETRY);
                 self.state = EmulationState::Failed(why);
             }
         }
+    }
+}
+
+/// Inspect the serialized XUSB payload, including brief motion between UI frames.
+fn record_xbox(trace: &mut XboxTrace, report: &[u8; 20]) {
+    let lt = report[4];
+    if trace.lt == 0 && lt > 0 {
+        *trace = XboxTrace::default();
+    }
+    trace.lt = lt;
+    trace.rx = i16::from_le_bytes([report[10], report[11]]);
+    trace.ry = i16::from_le_bytes([report[12], report[13]]);
+    if lt > 0 {
+        trace.samples = trace.samples.saturating_add(1);
+        trace.peak_rx = trace.peak_rx.max(trace.rx.unsigned_abs());
+        trace.peak_ry = trace.peak_ry.max(trace.ry.unsigned_abs());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn native_speaker_never_attaches_a_mirror() {
+        for kind in [ControllerKind::DualSense, ControllerKind::DualSenseEdge] {
+            let mut session = Emulation::new(kind, Transport::Usb, Handle::current());
+            session.reconcile(EmulationTarget::NativeUsb);
+            assert_eq!(session.state(), EmulationState::Native);
+            assert!(session.pad().is_none());
+            session.reconcile(EmulationTarget::Off);
+            assert_eq!(session.state(), EmulationState::Off);
+        }
+        let mut wireless = Emulation::new(ControllerKind::DualSense, Transport::Bluetooth, Handle::current());
+        wireless.reconcile(EmulationTarget::NativeUsb);
+        assert!(matches!(wireless.state(), EmulationState::Failed(_)));
+    }
+
+    #[test]
+    fn peaks_survive_release_and_reset_on_the_next_pull() {
+        let mut trace = XboxTrace::default();
+        let mut report = [0; 20];
+        report[4] = 100;
+        report[11] = 128;
+        record_xbox(&mut trace, &report);
+        report[11] = 0;
+        record_xbox(&mut trace, &report);
+        record_xbox(&mut trace, &[0; 20]);
+        assert_eq!((trace.samples, trace.peak_rx, trace.peak_ry), (2, 32768, 0));
+        record_xbox(&mut trace, &report);
+        assert_eq!((trace.samples, trace.peak_rx), (1, 0));
     }
 }

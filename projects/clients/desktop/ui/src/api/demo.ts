@@ -2,7 +2,7 @@
 // whose sticks circle, buttons cycle and gyro sways, so the pages can be seen and styled
 // without hardware. Never used inside the app.
 
-import type { AppSettings, ControllerInfo, ControllerKind, ControllerSettings, SystemStatus, Telemetry } from "./types";
+import type { AppSettings, ControllerInfo, ControllerKind, ControllerSettings, SystemStatus, Telemetry, TriggerEffect } from "./types";
 
 /** `?kind=xbox` or `?kind=dual_shock4` shows another model. */
 const kind = (new URLSearchParams(location.search).get("kind") ?? "dual_sense") as ControllerKind;
@@ -10,11 +10,11 @@ const kind = (new URLSearchParams(location.search).get("kind") ?? "dual_sense") 
 const info: ControllerInfo = {
   id: "a0:5a:5e:12:34:56",
   kind,
-  transport: "bluetooth",
+  transport: new URLSearchParams(location.search).get("transport") === "usb" ? "usb" : "bluetooth",
   battery: { percent: 72, charge: "discharging" },
   emulation: { state: "active", detail: "xbox360" },
   player: 0,
-  hidden: false,
+  hidden: true,
   hiding_problem: null,
   details: {
     name: "DualSense Wireless Controller",
@@ -39,7 +39,7 @@ const settings: ControllerSettings = {
   sticks: { left_deadzone: 5, right_deadzone: 5 },
   light: { color: { r: 64, g: 96, b: 255 }, brightness: 100, effect: { kind: "static" }, follow_game: true, player_leds: { kind: "player" }, player_led_brightness: "high", mic_led: "toggle" },
   touchpad_click: "back",
-  haptics: { enabled: true, gain: 100, cutoff_hz: 160, device: null },
+  haptics: { enabled: true, gain: 100, cutoff_hz: 160, impact_focus: false, device: null },
 };
 
 let app: AppSettings = { close_to_tray: true, start_minimized: false, remote_api: { enabled: true, port: 6969 } };
@@ -49,11 +49,14 @@ function telemetry(): Telemetry {
   const t = performance.now() / 1000;
   const wave = (f: number, p = 0) => Math.sin(t * f + p);
   const stick = (p: number) => ({ x: Math.round(128 + 110 * wave(1.3, p)), y: Math.round(128 + 110 * wave(1.3, p + Math.PI / 2)) });
+  const testing = !!document.querySelector("#tab-diagnostics[aria-selected=true]");
+  const bed = 55 + 30 * wave(4);
+  const hit = 160 * Math.exp(-7 * (t % 0.92));
   const rumbling = performance.now() < rumbleUntil;
   return {
     input: {
       left_stick: stick(0),
-      right_stick: stick(2),
+      right_stick: testing ? { x: 128, y: 128 } : stick(2),
       left_trigger: Math.round(127 + 127 * wave(0.9)),
       right_trigger: Math.round(127 + 127 * wave(0.7, 1)),
       buttons: 1 << Math.floor(t * 2) % 15,
@@ -77,10 +80,19 @@ function telemetry(): Telemetry {
       haptics_level: Math.round(Math.max(0, 255 * Math.sin(t * 3) * Math.sin(t * 0.7))),
     },
     report_rate: 250,
+    bass_peaks: settings.haptics.enabled ? [Math.round(bed + hit), Math.round(bed * (settings.haptics.impact_focus ? 0.16 : 1) + hit)] : null,
+    xbox: settings.emulation === "xbox360" ? {
+      lt: Math.round(127 + 127 * wave(0.9)),
+      rx: testing ? 0 : Math.round(27500 * wave(1.3, 2)), ry: testing ? 0 : Math.round(-27500 * wave(1.3, 2 + Math.PI / 2)),
+      peak_rx: testing ? 0 : 27500, peak_ry: testing ? 0 : 27500, samples: Math.floor(t * 250),
+    } : null,
   };
 }
 
+let notify: ((list: ControllerInfo[]) => void) | undefined;
+
 export const demo = {
+  triggerZones: async (e: TriggerEffect) => zones(e),
   listControllers: async () => [info],
   telemetry: async (_id: string) => telemetry(),
   testRumble: async (_id: string, _l: number, _s: number, ms: number) => {
@@ -89,17 +101,60 @@ export const demo = {
   controllerSettings: async (_id: string) => structuredClone(settings),
   setControllerSettings: async (_id: string, s: ControllerSettings) => {
     Object.assign(settings, structuredClone(s));
+    const native = s.emulation === "native_usb";
+    info.emulation = native ? { state: "native" } : s.emulation === "off" ? { state: "off" } : { state: "active", detail: s.emulation };
+    info.hidden = !native && (s.hide_from_games || s.emulation !== "off");
+    info.player = s.emulation === "xbox360" ? 0 : null;
+    info.haptics = native || !s.haptics.enabled ? { state: "off" } : { state: "active", detail: "DualSense" };
+    notify?.([info]);
   },
   appSettings: async () => structuredClone(app),
   setAppSettings: async (s: AppSettings) => {
     app = structuredClone(s);
   },
   systemStatus: async (): Promise<SystemStatus> => ({
-    hidhide: { state: "missing" },
+    hidhide: { state: "ready" },
     usbip: { state: "ready" },
     remote_api_port: app.remote_api.enabled ? app.remote_api.port : null,
     settings_path: "C:\\Users\\you\\AppData\\Roaming\\DualPleasure\\settings.json",
   }),
   audioOutputs: async () => ["Speakers (Realtek Audio)", "Speakers (DualSense Wireless Controller)", "Headphones (USB Headset)"],
-  onControllers: async (_f: (list: ControllerInfo[]) => void) => () => {},
+  onControllers: async (f: (list: ControllerInfo[]) => void) => {
+    notify = f;
+    return () => { notify = undefined; };
+  },
 };
+
+/** The force each of the ten zones gets, 0..8, for the zone strip. */
+function zones(e: TriggerEffect): number[] {
+  const z = new Array(10).fill(0);
+  switch (e.mode) {
+    case "feedback":
+      for (let i = e.start; i < 10; i++) z[i] = e.strength;
+      break;
+    case "vibration":
+      for (let i = e.position; i < 10; i++) z[i] = e.amplitude;
+      break;
+    case "weapon":
+    case "bow":
+      for (let i = e.start; i <= Math.min(9, e.end); i++) z[i] = e.strength;
+      break;
+    case "galloping":
+      for (let i = e.start; i <= Math.min(9, e.end); i++) z[i] = 4;
+      break;
+    case "machine":
+      for (let i = e.start; i <= Math.min(9, e.end); i++) z[i] = Math.max(e.amplitude_a, e.amplitude_b) + 1;
+      break;
+    case "slope":
+      for (let i = e.start; i < 10; i++) {
+        const t = Math.min(1, (i - e.start) / Math.max(1, e.end - e.start));
+        z[i] = Math.round(e.start_strength + (e.end_strength - e.start_strength) * t);
+      }
+      break;
+    case "multi_feedback":
+      return [...e.strengths];
+    case "multi_vibration":
+      return [...e.amplitudes];
+  }
+  return z;
+}

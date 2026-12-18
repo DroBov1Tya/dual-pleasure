@@ -41,6 +41,7 @@ class Store {
     this.controllers = list;
     if (!this.selected || !list.some((c) => c.id === this.selected)) {
       this.selected = list[0]?.id ?? null;
+      this.telemetry = null;
     }
     this.notify();
   }

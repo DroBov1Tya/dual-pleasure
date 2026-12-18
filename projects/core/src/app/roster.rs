@@ -36,7 +36,8 @@ fn build(shared: &Shared) -> Vec<ControllerInfo> {
         .iter()
         .map(|s| {
             let mut info = s.info.borrow().clone();
-            info.hidden = hidden.contains_key(&info.id);
+            info.hidden =
+                hidden.get(&info.id).is_some_and(|path| *path == crate::device::instance_id_from_path(&s.path));
             info.hiding_problem = problems.get(&info.id).cloned();
             info
         })

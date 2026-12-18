@@ -19,7 +19,6 @@ use crate::session::SessionCommand;
 use crate::settings::Store;
 
 pub(crate) use shared::Shared;
-use shared::wants_hidden;
 
 /// The running engine. Cheap to clone; every clone is the same engine.
 #[derive(Clone)]
@@ -29,19 +28,11 @@ pub struct Engine {
 
 impl Engine {
     /// Starts finding and driving controllers. Call from inside a Tokio runtime.
-    pub fn start() -> Result<Self> {
-        let store = Store::load(Store::default_path());
+    pub fn start(config: std::path::PathBuf) -> Result<Self> {
+        let store = Store::load(config.join("DualPleasure").join("settings.json"));
         let shared = Arc::new(Shared::new(store, tokio::runtime::Handle::current()));
         tracing::info!(settings = %shared.settings.path().display(), "engine starting");
 
-        if shared.hidhide.is_available() {
-            let s = shared.clone();
-            tokio::task::spawn_blocking(move || {
-                if let Err(err) = s.hidhide.prepare() {
-                    tracing::warn!(%err, "HidHide could not be prepared; run as administrator to hide pads");
-                }
-            });
-        }
         discovery::spawn(shared.clone());
         roster::spawn(shared.clone());
         xbox::spawn(shared.clone());
@@ -72,20 +63,35 @@ impl Engine {
     }
 
     pub async fn set_controller_settings(&self, id: ControllerId, settings: ControllerSettings) -> Result<()> {
-        let path = {
-            let sessions = self.shared.sessions.lock().expect("sessions");
-            sessions.iter().find(|s| s.id == id).map(|s| {
-                s.settings.send_replace(settings.clone());
-                s.path.clone()
-            })
-        };
-        if let Some(path) = path {
-            self.shared.apply_hiding(id.clone(), path, wants_hidden(&settings)).await;
-        }
-        self.shared.settings.set_controller(id, settings).await
+        let _edit = self.shared.edits.lock().await;
+        let shared = self.shared.clone();
+        shared.settings.set_controller(id.clone(), settings.clone()).await?;
+        tokio::task::spawn_blocking(move || {
+            let mut routing = shared.routing.lock().expect("routing");
+            if routing.stopped {
+                return;
+            }
+            let session = shared
+                .sessions
+                .lock()
+                .expect("sessions")
+                .iter()
+                .find(|s| s.id == id && !s.is_finished())
+                .map(|s| (s.path.clone(), s.settings.clone(), s.info.borrow().transport));
+            if let Some((path, tx, transport)) = session {
+                let previous = tx.borrow().clone();
+                if previous.emulation != settings.emulation || previous.hide_from_games != settings.hide_from_games {
+                    shared.apply_hiding(&mut routing, &id, &path, &settings, transport);
+                }
+                tx.send_replace(settings);
+            }
+        })
+        .await?;
+        Ok(())
     }
 
     pub async fn set_app_settings(&self, app: AppSettings) -> Result<()> {
+        let _edit = self.shared.edits.lock().await;
         let before = self.shared.settings.snapshot().app;
         self.shared.settings.set_app(app.clone()).await?;
         if before.remote_api != app.remote_api {

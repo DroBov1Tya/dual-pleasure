@@ -1,40 +1,16 @@
-/* Pages: cards in a column, each arriving a moment after the one before. */
+/* Page spacing */
 .page {
   display: grid;
   gap: 16px;
-}
-
-.page > *,
-.two-columns > *,
-.controller-main > *,
-.side > * {
-  animation: rise 380ms var(--ease) both;
-}
-
-.page > :nth-child(2),
-.two-columns > :nth-child(2),
-.controller-main > :nth-child(2),
-.side > :nth-child(1) {
-  animation-delay: 50ms;
-}
-
-.page > :nth-child(3),
-.side > :nth-child(2) {
-  animation-delay: 100ms;
-}
-
-.page > :nth-child(n + 4),
-.side > :nth-child(n + 3) {
-  animation-delay: 150ms;
 }
 
 /* Cards. A card is a container, so its fields can sit in rows when it is wide. */
 .section {
   container-type: inline-size;
   display: grid;
-  gap: 22px;
+  gap: 18px;
   align-content: start;
-  padding: 24px 24px 26px;
+  padding: 20px;
   border-radius: var(--radius-lg);
   background: var(--surface);
   box-shadow: var(--shadow-card);
@@ -57,7 +33,7 @@
   justify-content: space-between;
   align-items: baseline;
   gap: 24px;
-  padding: 12px 0;
+  padding: 9px 0;
   border-bottom: 1px solid var(--line);
 }
 
@@ -307,6 +283,15 @@ input[type="range"]:focus-visible {
   background: var(--control);
   box-shadow: none;
   transform: scale(0.75);
+}
+
+.switch input:disabled:checked + .switch-track {
+  background: var(--accent-soft);
+}
+
+.switch input:disabled:checked + .switch-track::after {
+  transform: translateX(20px) scale(0.75);
+  background: var(--accent-text);
 }
 
 .switch input:focus-visible + .switch-track {

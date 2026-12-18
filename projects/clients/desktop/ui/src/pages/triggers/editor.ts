@@ -5,7 +5,8 @@ import type { TriggerEffect, TriggerMode } from "../../api/types";
 import { clear, h } from "../../ui/dom";
 import { field, select, slider } from "../../ui/fields";
 import { triggerModeName } from "../../ui/format";
-import { defaultFor, PARAMS, PRESETS, zones } from "./presets";
+import { engine } from "../../api/engine";
+import { defaultFor, PARAMS, PRESETS } from "./presets";
 
 const MODES = Object.keys(triggerModeName) as TriggerMode[];
 
@@ -19,13 +20,18 @@ export function triggerEditor(title: string, initial: TriggerEffect, onChange: (
     (m) => set(defaultFor(m)),
   );
 
+  let revision = 0;
   const drawZones = () => {
-    clear(strip);
-    for (const z of zones(effect)) {
-      const zone = h("span", { class: z === 0 ? "zone is-empty" : "zone" });
-      zone.style.setProperty("--force", String(z / 8));
-      strip.append(zone);
-    }
+    const current = ++revision;
+    void engine.triggerZones(effect).then((zones) => {
+      if (current !== revision) return;
+      clear(strip);
+      for (const z of zones) {
+        const zone = h("span", { class: z === 0 ? "zone is-empty" : "zone" });
+        zone.style.setProperty("--force", String(z / 8));
+        strip.append(zone);
+      }
+    }).catch(console.error);
   };
 
   // The preset the trigger is set to, if any, is marked.

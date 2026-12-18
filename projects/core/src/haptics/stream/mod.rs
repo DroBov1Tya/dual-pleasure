@@ -6,7 +6,7 @@ mod bluetooth;
 mod capture;
 mod usb;
 
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU16, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::thread::JoinHandle;
 use std::time::Duration;
@@ -33,11 +33,21 @@ pub enum Sink {
 /// What the audio callbacks share with the session.
 pub struct Shared {
     gain: AtomicU32,
+    focus: AtomicBool,
+    peaks: AtomicU16,
     level: AtomicU32,
     failure: Mutex<Option<String>>,
 }
 
 impl Shared {
+    pub fn set_focus(&self, enabled: bool) {
+        self.focus.store(enabled, Ordering::Relaxed);
+    }
+
+    pub fn take_peaks(&self) -> [u8; 2] {
+        self.peaks.swap(0, Ordering::Relaxed).to_le_bytes()
+    }
+
     pub fn set_gain(&self, gain: f32) {
         self.gain.store(gain.to_bits(), Ordering::Relaxed);
     }
@@ -86,9 +96,11 @@ impl Drop for Running {
 }
 
 /// Starts the stream; waits until it plays or fails.
-pub fn start(source: Source, sink: Sink, cutoff_hz: f32, gain: f32) -> Result<Running, String> {
+pub fn start(source: Source, sink: Sink, cutoff_hz: f32, gain: f32, focus: bool) -> Result<Running, String> {
     let shared = Arc::new(Shared {
         gain: AtomicU32::new(gain.to_bits()),
+        focus: AtomicBool::new(focus),
+        peaks: AtomicU16::new(0),
         level: AtomicU32::new(0f32.to_bits()),
         failure: Mutex::new(None),
     });

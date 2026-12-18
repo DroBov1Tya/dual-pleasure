@@ -12,7 +12,7 @@ export async function renderTriggers(el: HTMLElement, info: ControllerInfo): Pro
   const edit = (f: () => void) => store.edit(info.id, f);
 
   el.append(
-    note("Effects apply at once: pull the trigger to feel them. Zones run along the trigger's travel, from released (left) to fully pulled (right)."),
+    note("Pull either trigger to test it. The ten zones run from released on the left to fully pressed on the right."),
     h(
       "div",
       { class: "two-columns" },

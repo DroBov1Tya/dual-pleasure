@@ -5,9 +5,10 @@ use cpal::{Data, SampleFormat, Stream};
 use ringbuf::traits::{Producer, Split};
 use ringbuf::{HeapCons, HeapRb};
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 use super::{Shared, name};
-use crate::haptics::dsp::Chain;
+use crate::haptics::dsp::{Chain, Impact};
 
 /// A running capture and where its haptics come out: interleaved stereo at `rate`.
 pub struct Capture {
@@ -31,6 +32,8 @@ pub fn open(rate: u32, cutoff_hz: f32, avoid: Option<&str>, shared: &Arc<Shared>
     let (mut producer, consumer) = HeapRb::<f32>::new(rate as usize).split();
     let mut processed = Vec::with_capacity(16_384);
     let mut converted = Vec::with_capacity(16_384);
+    let mut impact = Impact::new(rate);
+    let controls = shared.clone();
     let fail = shared.clone();
     let stream = source
         .build_input_stream_raw(
@@ -40,6 +43,12 @@ pub fn open(rate: u32, cutoff_hz: f32, avoid: Option<&str>, shared: &Arc<Shared>
                 let Some(samples) = as_f32(data, &mut converted) else { return };
                 processed.clear();
                 chain.process(samples, channels, &mut processed);
+                let peaks = impact.process(&mut processed, controls.focus.load(Ordering::Relaxed));
+                // Publish both peaks together, even across a telemetry read.
+                let _ = controls.peaks.try_update(Ordering::Relaxed, Ordering::Relaxed, |old| {
+                    let [before, after] = old.to_le_bytes();
+                    Some(u16::from_le_bytes([before.max(peaks[0]), after.max(peaks[1])]))
+                });
                 producer.push_slice(&processed);
             },
             move |err| fail.fail(format!("audio capture: {err}")),

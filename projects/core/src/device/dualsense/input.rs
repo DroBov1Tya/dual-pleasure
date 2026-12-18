@@ -92,6 +92,25 @@ mod tests {
     }
 
     #[test]
+    fn usb_l2_sweep_keeps_both_virtual_cameras_neutral() {
+        use crate::emulation::{ds4_report, xbox_gamepad};
+        let settings = dp_protocol::settings::ControllerSettings::default();
+        let mut raw = usb_report();
+        for l2 in (0..=255).chain((0..=255).rev()) {
+            raw[5] = l2;
+            raw[9] = if l2 > 0 { 4 } else { 0 };
+            let input = parse(&raw).unwrap().input;
+            assert_eq!(input.right_stick, Stick { x: 128, y: 128 });
+            let xbox = xbox_gamepad(&input, &settings).to_report();
+            assert_eq!(xbox[4], l2);
+            assert_eq!(xbox[10..14], [0; 4], "L2={l2}");
+            let ds4 = ds4_report(&input, &settings, None, 0, 0);
+            assert_eq!(ds4[7], l2);
+            assert_eq!(ds4[2..4], [128, 128]);
+        }
+    }
+
+    #[test]
     fn idle_usb_report() {
         let frame = parse(&usb_report()).unwrap();
         assert_eq!(frame.input.buttons, Buttons::empty());

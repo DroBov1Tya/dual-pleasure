@@ -38,7 +38,7 @@ pub fn encode(effect: &TriggerEffect) -> [u8; 11] {
             zoned(MODE_VIBRATION, &zones, Some(frequency.max(1)))
         }
         TriggerEffect::Bow { start, end, strength, snap_force } => {
-            let start = start.min(8);
+            let start = start.min(7);
             let end = end.clamp(start + 1, 8);
             let force = ((strength.clamp(1, 8) - 1) & 7) as u16
                 | (((snap_force.clamp(1, 8) - 1) & 7) as u16) << 3;
@@ -116,6 +116,40 @@ fn pair(mode: u8, start: u8, end: u8) -> [u8; 11] {
     out
 }
 
+/// Preview the actual clamped output, including the ten packed resistance zones.
+/// For paired modes show the active span and peak force. Galloping has fixed taps.
+pub fn trigger_zones(effect: &TriggerEffect) -> [u8; 10] {
+    if matches!(effect, TriggerEffect::Raw { .. }) {
+        return [0; 10];
+    }
+    let report = encode(effect);
+    let mask = u16::from_le_bytes([report[1], report[2]]);
+    let mut zones = [0; 10];
+    match report[0] {
+        MODE_FEEDBACK | MODE_VIBRATION => {
+            let packed = u32::from_le_bytes([report[3], report[4], report[5], report[6]]);
+            for (i, zone) in zones.iter_mut().enumerate() {
+                if mask & (1 << i) != 0 {
+                    *zone = 1 + ((packed >> (3 * i)) & 7) as u8;
+                }
+            }
+        }
+        MODE_MACHINE | MODE_WEAPON | MODE_BOW | MODE_GALLOPING => {
+            let a = report[3] & 7;
+            let strength = match report[0] {
+                MODE_MACHINE => a.max((report[3] >> 3) & 7) + 1,
+                MODE_GALLOPING => 4,
+                _ => a + 1,
+            };
+            let first = mask.trailing_zeros() as usize;
+            let last = mask.ilog2() as usize;
+            zones[first..=last].fill(strength);
+        }
+        _ => {}
+    }
+    zones
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -156,6 +190,15 @@ mod tests {
         let packed = u32::from_le_bytes([out[3], out[4], out[5], out[6]]);
         assert_eq!(packed & 7, 0);
         assert_eq!((packed >> 27) & 7, 7);
+    }
+
+    #[test]
+    fn zone_preview_matches_clamped_output() {
+        let bow = TriggerEffect::Bow { start: 9, end: 0, strength: 6, snap_force: 8 };
+        assert_eq!(trigger_zones(&bow), [0, 0, 0, 0, 0, 0, 0, 6, 6, 0]);
+        let strengths = [0, 8, 3, 5, 0, 1, 2, 0, 4, 6];
+        assert_eq!(trigger_zones(&TriggerEffect::MultiFeedback { strengths }), strengths);
+        assert_eq!(trigger_zones(&TriggerEffect::Off), [0; 10]);
     }
 
     #[test]

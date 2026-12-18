@@ -3,9 +3,10 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { demo } from "./demo";
-import type { AppSettings, ControllerInfo, ControllerSettings, SystemStatus, Telemetry } from "./types";
+import type { AppSettings, ControllerInfo, ControllerSettings, SystemStatus, Telemetry, TriggerEffect } from "./types";
 
 const tauri = {
+  triggerZones: (effect: TriggerEffect) => invoke<number[]>("trigger_zones", { effect }),
   listControllers: () => invoke<ControllerInfo[]>("list_controllers"),
   telemetry: (id: string) => invoke<Telemetry | null>("telemetry", { id }),
   testRumble: (id: string, large: number, small: number, ms: number) =>
