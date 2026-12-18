@@ -16,6 +16,10 @@ fn main() -> Result<()> {
         .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info,dp_core=debug")))
         .init();
 
+    // Use the sidebar artwork for the window and tray at every display scale.
+    let mut context = tauri::generate_context!();
+    context.set_default_window_icon(Some(tauri::include_image!("icons/128x128.png")));
+
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| shell::window::show(app)))
         .setup(|app| {
@@ -43,7 +47,7 @@ fn main() -> Result<()> {
             commands::system::system_status,
             commands::system::audio_outputs,
         ])
-        .build(tauri::generate_context!())?
+        .build(context)?
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
                 app.state::<Engine>().shutdown();
