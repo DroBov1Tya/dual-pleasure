@@ -13,6 +13,7 @@ use tokio::sync::watch;
 use super::command::{RemotePatch, SessionCommand};
 use super::feedback::{self, RemoteState};
 use super::emulation::Emulation;
+use crate::device::dualsense::{WiredFeedback, wired::common_from_usb_output};
 use crate::device::{Command, Frame, Opened};
 use crate::emulation::usbip::ToPad;
 use crate::haptics::Haptics;
@@ -66,7 +67,7 @@ pub fn run(mut opened: Opened, mut ch: Channels, runtime: Handle) {
     let mut emulation = Emulation::new(opened.kind, opened.transport, runtime);
     emulation.reconcile(settings.emulation);
     // Once a game writes to the virtual wired pad, the pad's output is the game's.
-    let mut game_owns_output = false;
+    let mut wired = WiredFeedback::default();
     let haptics_unavailable = Haptics::unavailable(opened.kind);
     let mut haptics = Haptics::new(opened.transport);
 
@@ -166,8 +167,8 @@ pub fn run(mut opened: Opened, mut ch: Channels, runtime: Handle) {
             for request in requests {
                 match request {
                     ToPad::Output(report) => {
-                        if let Some(bt) = opened.driver.forward_wired_output(&report) {
-                            game_owns_output = true;
+                        let Some(common) = common_from_usb_output(&report) else { continue };
+                        if let Some(bt) = opened.driver.forward_wired_output(wired.game(common)) {
                             if let Err(err) = opened.device.write(&bt) {
                                 tracing::info!(%id, %err, "controller stopped taking output");
                                 lost = true;
@@ -186,8 +187,9 @@ pub fn run(mut opened: Opened, mut ch: Channels, runtime: Handle) {
                     }
                 }
             }
-        } else {
-            game_owns_output = false;
+        } else if wired.owns_output() {
+            last_command = None;
+            detach_wired(&mut opened, &mut wired);
         }
         if lost {
             break;
@@ -200,6 +202,12 @@ pub fn run(mut opened: Opened, mut ch: Channels, runtime: Handle) {
             .flatten()
             .filter(|t| t.until > now)
             .fold(Rumble::OFF, |acc, t| acc.max(t.rumble));
+        if let Some(report) = wired.update(extra).and_then(|c| opened.driver.forward_wired_output(c)) {
+            if let Err(err) = opened.device.write(&report) {
+                tracing::info!(%id, %err, "controller stopped taking motor tests");
+                break;
+            }
+        }
         let game = emulation.game_feedback();
         let player = game.player;
         let (command, state) = feedback::compose(&feedback::Inputs {
@@ -218,6 +226,10 @@ pub fn run(mut opened: Opened, mut ch: Channels, runtime: Handle) {
         // Bluetooth haptics go out as soon as they are ready, between ordinary reports.
         let mut lost = false;
         for report in haptics.pending_reports() {
+            // Drain audio during a test so it cannot interrupt the motors or replay later.
+            if game_haptics.is_some() && !extra.is_off() {
+                continue;
+            }
             if let Err(err) = opened.device.write(&report) {
                 tracing::info!(%id, %err, "controller stopped taking haptics");
                 lost = true;
@@ -230,7 +242,7 @@ pub fn run(mut opened: Opened, mut ch: Channels, runtime: Handle) {
 
         let changed = last_command.as_ref() != Some(&command);
         let since = last_write.elapsed();
-        if !native && !game_owns_output && ((changed && since >= MIN_WRITE_GAP) || since >= REFRESH) {
+        if !native && !wired.owns_output() && ((changed && since >= MIN_WRITE_GAP) || since >= REFRESH) {
             let report = opened.driver.encode(&command);
             if report.is_empty() {
                 // A pad we cannot send feedback to.
@@ -282,10 +294,17 @@ pub fn run(mut opened: Opened, mut ch: Channels, runtime: Handle) {
             changed
         });
     }
+    detach_wired(&mut opened, &mut wired);
     // Dropping the pad unplugs the mirror; dropping the senders tells the engine we are gone.
     drop(haptics);
     drop(emulation);
     tracing::info!(%id, "controller session ended");
+}
+
+fn detach_wired(opened: &mut Opened, wired: &mut WiredFeedback) {
+    if let Some(report) = wired.detach().and_then(|c| opened.driver.forward_wired_output(c)) {
+        let _ = opened.device.write(&report);
+    }
 }
 
 fn apply_patch(remote: &mut RemoteState, rumble: &mut Option<TimedRumble>, patch: RemotePatch) {
