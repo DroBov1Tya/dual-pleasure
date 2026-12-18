@@ -1,5 +1,5 @@
 use dp_protocol::controller::Transport;
-use dp_protocol::feedback::{MicLed, PlayerLedBrightness};
+use dp_protocol::feedback::{MicLed, PlayerLedBrightness, Rumble};
 
 use super::trigger;
 use crate::device::{Command, link};
@@ -37,6 +37,58 @@ pub fn release_usb() -> [u8; USB_LEN] {
     report[11..22].copy_from_slice(&off);
     report[22..33].copy_from_slice(&off);
     report
+}
+
+/// Keep the latest motor request even if the game sends only lighting or trigger
+/// updates during a test. Never replay a whole report when the test ends.
+#[derive(Default)]
+pub struct WiredFeedback {
+    motors: Option<[u8; 4]>,
+    active: Option<Rumble>,
+}
+
+impl WiredFeedback {
+    pub fn owns_output(&self) -> bool {
+        self.motors.is_some()
+    }
+
+    /// The mirror is going away. Do not leave a test running or replay game rumble.
+    pub fn detach(&mut self) -> Option<[u8; 47]> {
+        self.motors = None;
+        self.active.take()?;
+        let mut stop = [0; 47];
+        stop[0] = HAPTICS_SELECT;
+        Some(stop)
+    }
+
+    pub fn game(&mut self, mut c: [u8; 47]) -> [u8; 47] {
+        let motors = self.motors.get_or_insert([HAPTICS_SELECT, 0, 0, 0]);
+        if c[0] & (HAPTICS_SELECT | COMPATIBLE_VIBRATION) != 0 || c[38] & IMPROVED_VIBRATION != 0 {
+            *motors = [c[0] & (HAPTICS_SELECT | COMPATIBLE_VIBRATION), c[38] & IMPROVED_VIBRATION, c[2], c[3]];
+        }
+        if let Some(rumble) = self.active {
+            c[0] |= HAPTICS_SELECT | COMPATIBLE_VIBRATION;
+            c[38] &= !IMPROVED_VIBRATION;
+            c[2] = rumble.small;
+            c[3] = rumble.large;
+        }
+        c
+    }
+
+    pub fn update(&mut self, rumble: Rumble) -> Option<[u8; 47]> {
+        let motors = self.motors?;
+        let next = (!rumble.is_off()).then_some(rumble);
+        if self.active == next {
+            return None;
+        }
+        self.active = next;
+        let mut c = [0; 47];
+        [c[0], c[38], c[2], c[3]] = match next {
+            Some(r) => [HAPTICS_SELECT | COMPATIBLE_VIBRATION, 0, r.small, r.large],
+            None => motors,
+        };
+        Some(c)
+    }
 }
 
 /// Builds output reports for one DualSense.
@@ -149,7 +201,7 @@ fn free_actuators(c: &mut [u8; 47]) {
 
 #[cfg(test)]
 mod tests {
-    use dp_protocol::feedback::{Color, Rumble, TriggerEffect};
+    use dp_protocol::feedback::{Color, TriggerEffect};
 
     use super::*;
 
@@ -161,6 +213,55 @@ mod tests {
             right_trigger: TriggerEffect::Weapon { start: 2, end: 5, strength: 8 },
             ..Command::default()
         }
+    }
+
+    #[test]
+    fn wired_test_survives_game_writes_and_restores_latest_motors() {
+        let mut wired = WiredFeedback::default();
+        let test = Rumble { large: 210, small: 30 };
+        assert_eq!(wired.update(test), None);
+        wired.game([0; 47]);
+        assert_eq!(&wired.update(test).unwrap()[..4], &[3, 0, 30, 210]);
+        assert_eq!(wired.update(test), None);
+        let mut game = [0; 47];
+        game[0] = HAPTICS_SELECT | LEFT_TRIGGER;
+        game[38] = IMPROVED_VIBRATION | LED_BRIGHTNESS;
+        game[2] = 77;
+        game[21] = 5;
+        let mixed = wired.game(game);
+        assert_eq!(&mixed[..4], &[LEFT_TRIGGER | 3, 0, 30, 210]);
+        assert_eq!((mixed[21], mixed[38]), (5, LED_BRIGHTNESS));
+        wired.game([0; 47]);
+        let mut expected = [0; 47];
+        expected[0] = HAPTICS_SELECT;
+        expected[2] = 77;
+        expected[38] = IMPROVED_VIBRATION;
+        assert_eq!(wired.update(Rumble::OFF), Some(expected));
+        assert_eq!(wired.update(Rumble::OFF), None);
+        assert_eq!(wired.game(game), game);
+    }
+
+    #[test]
+    fn wired_test_returns_to_audio_even_if_game_stays_silent() {
+        let mut wired = WiredFeedback::default();
+        wired.game([0; 47]);
+        wired.update(command().rumble).unwrap();
+        let mut expected = [0; 47];
+        expected[0] = HAPTICS_SELECT;
+        assert_eq!(wired.update(Rumble::OFF), Some(expected));
+    }
+
+    #[test]
+    fn detaching_during_test_stops_motors_without_replaying_the_game() {
+        let mut wired = WiredFeedback::default();
+        let mut game = [0; 47];
+        game[0] = HAPTICS_SELECT | COMPATIBLE_VIBRATION;
+        game[3] = 255;
+        wired.game(game);
+        wired.update(command().rumble).unwrap();
+        assert_eq!(&wired.detach().unwrap()[..4], &[HAPTICS_SELECT, 0, 0, 0]);
+        assert!(!wired.owns_output());
+        assert_eq!(wired.detach(), None);
     }
 
     #[test]

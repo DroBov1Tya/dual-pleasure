@@ -45,10 +45,9 @@ impl Driver {
     }
 
     /// A game's output report for the wired pad, rewritten for this pad's link. `None` when
-    /// the pad is no DualSense or the report is not an output report.
-    pub fn forward_wired_output(&mut self, usb_report: &[u8]) -> Option<Vec<u8>> {
+    /// the pad is no DualSense.
+    pub fn forward_wired_output(&mut self, common: [u8; 47]) -> Option<Vec<u8>> {
         let Model::DualSense(out) = &mut self.model else { return None };
-        let common = dualsense::wired::common_from_usb_output(usb_report)?;
         Some(out.wrap_game(&common))
     }
 }
