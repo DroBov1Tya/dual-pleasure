@@ -11,7 +11,7 @@ use hidapi::HidDevice;
 
 pub use input::parse;
 pub use trigger::trigger_zones;
-pub use output::{Output, release_usb};
+pub use output::{Output, WiredFeedback, release_usb};
 
 /// Feature report that carries the pad's Bluetooth address.
 const FEATURE_PAIRING: u8 = 0x09;
