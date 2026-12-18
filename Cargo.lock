@@ -826,7 +826,7 @@ dependencies = [
 
 [[package]]
 name = "dp-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "cpal",
@@ -843,7 +843,7 @@ dependencies = [
 
 [[package]]
 name = "dp-protocol"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -875,7 +875,7 @@ dependencies = [
 
 [[package]]
 name = "dual-pleasure"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "dp-core",
